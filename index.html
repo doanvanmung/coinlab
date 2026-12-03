@@ -54,7 +54,7 @@
   <!-- Controls -->
   <section class="card">
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-      <label class="lbl">Đồng coin<div class="relative"><input id="coinSearch" class="inp w-full" value="BTC" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Tìm coin, ví dụ PEPE" role="combobox" aria-expanded="false" aria-controls="coinList"><input type="hidden" id="coin" value="BTC"><ul id="coinList" role="listbox" class="hidden absolute left-0 right-0 min-w-[15rem] mt-1 z-50 max-h-[60vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-lg shadow-lg"></ul></div></label>
+      <label class="lbl">Đồng coin<div class="relative"><input id="coinSearch" class="inp w-full pr-10" value="BTC" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Tìm coin, ví dụ PEPE" role="combobox" aria-expanded="false" aria-controls="coinList"><input type="hidden" id="coin" value="BTC"><button type="button" id="starBtn" class="absolute right-0 top-0 h-full w-10 text-xl leading-none text-slate-400" aria-label="Thêm/bỏ khỏi danh sách theo dõi" title="Thêm/bỏ khỏi danh sách theo dõi">☆</button><ul id="coinList" role="listbox" class="hidden absolute left-0 right-0 min-w-[15rem] mt-1 z-50 max-h-[60vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-lg shadow-lg"></ul></div></label>
       <label class="lbl">Khung thời gian
         <select id="interval" class="inp">
           <option value="15m">15 phút</option>
@@ -89,7 +89,7 @@
       </label>
     </div>
 
-    <details class="mt-3">
+    <details id="advBox" class="mt-3">
       <summary class="cursor-pointer text-sm text-sky-400 select-none">Tham số nâng cao</summary>
       <div class="mt-3 text-xs uppercase tracking-wide text-slate-500">Tín hiệu</div>
       <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 mt-2">
@@ -178,6 +178,7 @@
         cho tín hiệu bán của chính chiến lược: +10 thoát sớm và giữ được nhiều lợi nhuận hơn, −100 tắt
         hẳn và để chiến lược tự quyết định thoát lệnh.
       </p>
+      <button type="button" id="resetSettings" class="mt-3 text-xs text-sky-400 hover:underline">Khôi phục mặc định</button>
     </details>
 
     <div class="mt-4 flex flex-wrap items-center gap-3">
@@ -305,6 +306,7 @@
         <div>
           <h2 class="font-semibold">Quét thị trường</h2>
           <p class="text-xs text-slate-400">Chấm điểm toàn bộ các đồng coin trên khung thời gian đã chọn và xếp hạng từ tín hiệu mua mạnh nhất đến bán mạnh nhất.</p>
+          <p id="scanInfo" class="text-xs text-slate-500 mt-1"></p>
         </div>
         <button id="scanBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2 rounded-lg">🛰️ Quét thị trường</button>
       </div>
@@ -368,6 +370,16 @@
       <h3 class="font-semibold text-amber-400">⚠️ Cảnh báo rủi ro</h3>
       <p>Công cụ này chỉ phục vụ mục đích học tập và nghiên cứu, <b>không phải lời khuyên đầu tư</b>. Tín hiệu kỹ thuật mang tính xác suất, luôn đi sau giá và sai khá thường xuyên – nhất là với thị trường crypto bị chi phối bởi tin tức. Kết quả backtest trong quá khứ không đảm bảo lợi nhuận trong tương lai. Hãy luôn tính khối lượng lệnh sao cho khi chạm cắt lỗ bạn chỉ mất một phần nhỏ vốn, và tự nghiên cứu trước khi quyết định.</p>
       <p class="text-xs text-slate-500">Dữ liệu: API thị trường công khai của Binance. Nếu mạng của bạn không truy cập được API, ứng dụng sẽ chuyển sang dữ liệu mô phỏng và ghi nhãn rõ ràng.</p>
+    </div>
+    <div class="card space-y-2 md:col-span-2">
+      <h3 class="font-semibold text-white">💾 Dữ liệu trên máy này</h3>
+      <p>Cài đặt, danh sách theo dõi và nhật ký vùng lệnh chỉ được lưu trong trình duyệt/ứng dụng trên thiết bị này. Gỡ cài đặt hoặc xoá dữ liệu trình duyệt sẽ làm mất chúng. Hãy xuất dữ liệu để sao lưu hoặc chuyển sang thiết bị khác.</p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="dataExport" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white">Xuất dữ liệu</button>
+        <button type="button" id="dataImport" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white">Nhập dữ liệu</button>
+        <input type="file" id="dataFile" accept="application/json,.json" class="hidden">
+      </div>
+      <p id="dataStatus" class="text-xs text-slate-400"></p>
     </div>
   </section>
 
@@ -464,21 +476,30 @@ function fillCoinSelect(list){
 }
 let coinHi=0;
 function coinQuery(v){ return v.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/USDT$/,''); }
+function coinRow(o,i,cur,wl){
+  return `<li id="coinOpt${i}" role="option" data-s="${o.s}" aria-selected="${o.s===cur}" class="flex items-center justify-between py-2.5 px-3 cursor-pointer${o.s===cur?' text-sky-300':''}"><span><b>${o.s}</b><span class="text-slate-400"> / USDT</span>${wl.includes(o.s)?' <span class="text-amber-400">★</span>':''}</span>${o.fut?'<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Futures</span>':'<span class="text-[10px] text-slate-500">Spot</span>'}</li>`;
+}
 function renderCoinList(raw){
-  const q=coinQuery(raw||''), ul=$('coinList'), cur=$('coin').value;
-  let rows;
-  if (!q) rows = SYMBOLS.slice(0,50);
-  else {
+  const q=coinQuery(raw||''), ul=$('coinList'), cur=$('coin').value, wl=wlLoad();
+  const head=t=>`<li role="presentation" data-h="1" class="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wide text-slate-500">${t}</li>`;
+  let rows, html;
+  if (!q){
+    rows = SYMBOLS.slice(0,50);
+    const w = wl.map(s=>SYMBOLS.find(o=>o.s===s)||{s, fut:false});
+    html = (w.length ? head('⭐ Theo dõi')+w.map((o,i)=>coinRow(o,i+1,cur,wl)).join('')+head('Phổ biến') : '')
+      + rows.map((o,i)=>coinRow(o,i+w.length+2,cur,wl)).join('');
+    if (!w.length) html = rows.map((o,i)=>coinRow(o,i,cur,wl)).join('');
+  } else {
     const ex=[], pre=[], con=[];
     for (const o of SYMBOLS){
       if (o.s===q) ex.push(o); else if (o.s.startsWith(q)) pre.push(o); else if (o.s.includes(q)) con.push(o);
     }
     rows = [...ex, ...pre, ...con].slice(0,50);
+    html = rows.length ? rows.map((o,i)=>coinRow(o,i,cur,wl)).join('')
+      : `<li id="coinOpt0" role="option" data-s="${q}" class="py-2.5 px-3 cursor-pointer">Dùng mã ${q} (tự nhập)</li>`;
   }
-  ul.innerHTML = rows.length ? rows.map((o,i)=>
-    `<li id="coinOpt${i}" role="option" data-s="${o.s}" aria-selected="${o.s===cur}" class="flex items-center justify-between py-2.5 px-3 cursor-pointer${o.s===cur?' text-sky-300':''}"><span><b>${o.s}</b><span class="text-slate-400"> / USDT</span></span>${o.fut?'<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Futures</span>':'<span class="text-[10px] text-slate-500">Spot</span>'}</li>`).join('')
-    : q ? `<li id="coinOpt0" role="option" data-s="${q}" class="py-2.5 px-3 cursor-pointer">Dùng mã ${q} (tự nhập)</li>` : '';
-  coinHi=0; markCoinHi();
+  ul.innerHTML = html;
+  coinHi=Math.max(0,[...ul.children].findIndex(li=>li.dataset.s)); markCoinHi();
   ul.classList.remove('hidden'); $('coinSearch').setAttribute('aria-expanded','true');
 }
 function markCoinHi(scroll){
@@ -496,7 +517,7 @@ function closeCoinList(){
 function setCoin(sym, noAnalyze){
   const changed = sym!==$('coin').value;
   $('coin').value=sym;
-  closeCoinList(); $('coinSearch').blur();
+  closeCoinList(); $('coinSearch').blur(); updateStar();
   if (changed && !noAnalyze) analyze();
 }
 
@@ -1200,7 +1221,7 @@ async function analyze(){
   const sym=selectedSymbol(), interval=$('interval').value, strategy=$('strategy').value, P=params();
   const view=candleCount($('limit').value, interval);
   // Chỉ báo cần nến khởi động: với cửa sổ nhỏ, tải thêm rồi chỉ hiển thị/backtest phần cuối.
-  const warm=view<200 ? Math.max(200, P.slow+30) : 0, limit=view+warm;
+  const warm=view<200 ? Math.max(200, 4*P.slow) : 0, limit=view+warm;
   $('runBtn').disabled=true; $('status').textContent=`Đang tải ${sym} ${interval}…`;
   try{
     const {candles:C, source, live}=await fetchCandles(sym, interval, limit,
@@ -1221,16 +1242,19 @@ async function analyze(){
       const cut=o=>Array.isArray(o) ? (o.length===C.length ? o.slice(from) : o)
         : o && Object.getPrototypeOf(o)===Object.prototype ? Object.fromEntries(Object.entries(o).map(([k,v])=>[k,cut(v)])) : o;
       Cv=C.slice(from); Iv=cut(I);
+      const cvdBase=I.cvd?.cum?.[from-1];
+      if(Iv.cvd?.cum && typeof cvdBase==='number') Iv.cvd.cum=Iv.cvd.cum.map(v=>v==null?null:v-cvdBase);
       sigv=sig.filter(s=>s.i>=from).map(s=>({...s, i:s.i-from}));
     }
     const bt=backtest(Cv,sigv,P,Iv);
-    STATE={sym, interval, C:Cv, I:Iv, sig:sigv, bt, lv, P, strategy, view, warm:from>0?from:0, small:view<200};
+    STATE={sym, interval, C:Cv, Cfull:C, I:Iv, sig:sigv, bt, lv, P, strategy, view, warm:from>0?from:0, small:view<200};
     $('srcBadge').textContent=source;
     $('srcBadge').className='px-2 py-1 rounded-full '+(live?'bg-emerald-900/60 text-emerald-300':'bg-amber-900/60 text-amber-300');
     $('updated').textContent='Cập nhật '+new Date().toLocaleTimeString('vi-VN');
     render();
     loadOrderFlow(sym, interval, P);
     $('status').textContent=`${sym}/USDT · ${interval} · ${from>0?`${view} nến (+${from} nến khởi động)`:`${C.length} nến`} · ${sigv.length} tín hiệu`;
+    saveSettings();
   }catch(e){
     $('status').innerHTML=`<span class="text-rose-400">⚠️ ${e.message}</span>`;
   }finally{ $('runBtn').disabled=false; }
@@ -1336,7 +1360,7 @@ async function loadOrderFlow(sym, interval, P){
   const [ob, ls]=await Promise.all([fetchOrderBook(pair), fetchLongShort(pair, interval)]);
   if(tok!==ofToken) return;
   $('ofNote').textContent='Ảnh chụp lúc '+new Date().toLocaleTimeString('vi-VN')+' · chỉ mang tính tham khảo, không tính vào điểm và backtest';
-  const notes=[], C=STATE.C;
+  const notes=[], C=STATE.Cfull;
   startLiqStream(pair);
   const Z=renderZones(ob, P, notes);
   const L=renderLongShort(ls, interval, notes, C);
@@ -1731,7 +1755,7 @@ function renderBacktest(C, bt, labels, interval, P, I){
   $('btNote').textContent=`Hệ số lợi nhuận: ${pfTxt} · Vốn cuối kỳ: $${bt.final.toFixed(2)}${bt.open?' · đang còn lệnh MỞ':''}`;
   if(STATE.small){
     const w=document.createElement('span'); w.className='text-amber-400';
-    w.textContent=` · Chỉ ${STATE.view} nến: backtest có rất ít lệnh nên không có ý nghĩa thống kê.`;
+    w.textContent=` · Chỉ ${STATE.view} nến: backtest có rất ít lệnh nên không có ý nghĩa thống kê.${P.minHold>=STATE.view-1?` Nắm giữ tối thiểu ${P.minHold} nến ≥ số nến còn lại sau khi khớp lệnh (${STATE.view-1}) nên tín hiệu đảo chiều không thể đóng lệnh; chỉ cắt lỗ, chốt lời hoặc dừng theo thời gian mới đóng được.`:''}`;
     $('btNote').appendChild(w);
   }
   const mc=monteCarlo(bt);
@@ -1775,10 +1799,11 @@ async function fetchLongNow(sym, interval){
   }catch(e){ return null; }
 }
 async function scan(){
-  const interval=$('interval').value, P=params();
+  const interval=$('interval').value, P=params(), wl=wlLoad(), list=scanList();
+  updateScanInfo();
   $('scanBtn').disabled=true; $('scanBtn').textContent='Đang quét…';
-  $('scanBody').innerHTML=`<tr><td colspan="10" class="text-slate-400 py-6 text-center">Đang quét ${COINS.length} đồng coin trên khung ${interval}…</td></tr>`;
-  const res=await Promise.all(COINS.map(async sym=>{
+  $('scanBody').innerHTML=`<tr><td colspan="10" class="text-slate-400 py-6 text-center">Đang quét ${list.length} đồng coin trên khung ${interval}…</td></tr>`;
+  const res=await Promise.all(list.map(async sym=>{
     try{
       const {candles:C, live}=await fetchCandles(sym, interval, 300);
       // Without this, a long EMA leaves emaS null and scoreAt silently drops the
@@ -1794,7 +1819,7 @@ async function scan(){
   $('scanBody').innerHTML = ok.map(r=>{
     const rl=recLabel(r.score);
     return `<tr class="hover:bg-slate-800/40">
-      <td class="font-semibold">${r.sym}</td><td>${fmtP(r.price)}</td><td class="${pctCls(r.chg)}">${fmtPct(r.chg)}</td>
+      <td class="font-semibold">${wl.includes(r.sym)?'<span class="text-amber-400">★</span> ':''}${r.sym}</td><td>${fmtP(r.price)}</td><td class="${pctCls(r.chg)}">${fmtPct(r.chg)}</td>
       <td class="${r.rsi<=P.os?'text-emerald-400':r.rsi>=P.ob?'text-rose-400':''}">${r.rsi.toFixed(1)}</td>
       <td class="${r.trend==='up'?'text-emerald-400':'text-rose-400'}">${r.trend==='up'?'⬆ Tăng':'⬇ Giảm'}</td>
       <td class="${r.macd>=0?'text-emerald-400':'text-rose-400'}">${r.macd>=0?'Tăng giá':'Giảm giá'}</td>
@@ -1807,8 +1832,71 @@ async function scan(){
 }
 function openCoin(sym){ setCoin(sym, true); showTab('analyze'); analyze(); }
 
+/* ============================== ON-DEVICE STORAGE ============================== */
+const SET_KEY='csl.settings.v1', WL_KEY='csl.watchlist.v1', SCAN_CAP=40;
+let PERSIST=null;
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function wlLoad(){ try{ const a=JSON.parse(lsGet(WL_KEY)); return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]; }catch(e){ return []; } }
+function updateStar(){
+  const on=wlLoad().includes($('coin').value), b=$('starBtn');
+  b.textContent=on?'★':'☆'; b.className=b.className.replace(/text-(amber|slate)-\d+/,on?'text-amber-400':'text-slate-400');
+  b.setAttribute('aria-pressed',on);
+}
+function scanList(){ const w=wlLoad(); return w.length?w.slice(0,SCAN_CAP):COINS; }
+function updateScanInfo(){
+  const w=wlLoad(), el=$('scanInfo');
+  el.textContent = w.length
+    ? `Đang quét danh sách theo dõi (${Math.min(w.length,SCAN_CAP)} coin)${w.length>SCAN_CAP?` — chỉ quét ${SCAN_CAP} coin đầu trong ${w.length}`:''}`
+    : `Đang quét ${COINS.length} coin mặc định — bấm ☆ cạnh ô coin để tạo danh sách theo dõi`;
+}
+function advFields(){ return [...$('advBox').querySelectorAll('input[id],select[id]')].filter(e=>e.id!=='auto'); }
+function saveSettings(){
+  const adv={};
+  for(const e of advFields()) adv[e.id]=e.type==='checkbox'?e.checked:e.value;
+  lsSet(SET_KEY, JSON.stringify({coin:$('coin').value, interval:$('interval').value, limit:$('limit').value, strategy:$('strategy').value, adv}));
+}
+function restoreSettings(){
+  let S; try{ S=JSON.parse(lsGet(SET_KEY)); }catch(e){}
+  if(!S || typeof S!=='object') return;
+  for(const id of ['interval','limit','strategy']){
+    const el=$(id);
+    if(typeof S[id]==='string' && [...el.options].some(o=>o.value===S[id])) el.value=S[id];
+  }
+  if(typeof S.coin==='string' && /^[A-Z0-9]{2,20}$/.test(S.coin)) setCoin(S.coin, true);
+  for(const e of advFields()){
+    const v=S.adv?.[e.id];
+    if(v===undefined) continue;
+    if(e.type==='checkbox') e.checked=!!v;
+    else if(e.tagName!=='SELECT' || [...e.options].some(o=>o.value===String(v))) e.value=v;
+  }
+}
+function updateDataStatus(){
+  const n=(()=>{ try{ return (JSON.parse(lsGet(OF_KEY))||[]).length; }catch(e){ return 0; } })();
+  $('dataStatus').textContent=`Nhật ký vùng lệnh: ${n} mẫu · Danh sách theo dõi: ${wlLoad().length} coin · Lưu trữ lâu dài: ${PERSIST==null?'không rõ':PERSIST?'đã bật':'chưa bật (trình duyệt có thể xoá khi thiếu dung lượng)'}`;
+}
+const isUserKey=k=>k.startsWith('csl') && !k.startsWith('csl_symbols');
+function exportData(){
+  const data={};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(isUserKey(k)) data[k]=localStorage.getItem(k); } }catch(e){}
+  const blob=new Blob([JSON.stringify({app:'coinlab', v:1, exportedAt:new Date().toISOString(), data})],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`coinlab-backup-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function importData(file){
+  let J; try{ J=JSON.parse(await file.text()); }catch(e){}
+  if(!J || J.app!=='coinlab' || !J.data || typeof J.data!=='object' || Array.isArray(J.data)){ alert('Tệp sao lưu không hợp lệ.'); return; }
+  if(!confirm('Ghi đè dữ liệu hiện tại bằng bản sao lưu?')) return;
+  for(const [k,v] of Object.entries(J.data)) if(isUserKey(k) && typeof v==='string') lsSet(k,v);
+  location.reload();
+}
+
 /* ============================== UI WIRING ============================== */
 function showTab(t){
+  if(t==='scanner') updateScanInfo();
+  if(t==='guide') updateDataStatus();
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
   ['analyze','scanner','guide'].forEach(x=>$('tab-'+x).classList.toggle('hidden', x!==t));
 }
@@ -1821,7 +1909,7 @@ $('ofExport').addEventListener('click', ofHistExport);
 $('ofClear').addEventListener('click', ()=>{
   if(!confirm('Xoá toàn bộ nhật ký vùng lệnh và L/S đã lưu trên trình duyệt này?')) return;
   localStorage.removeItem(OF_KEY);
-  if(STATE) renderOfHist(STATE.sym, STATE.C, STATE.interval);
+  if(STATE) renderOfHist(STATE.sym, STATE.Cfull, STATE.interval);
 });
 ['interval','limit','strategy'].forEach(id=>$(id).addEventListener('change', analyze));
 {
@@ -1836,7 +1924,7 @@ $('ofClear').addEventListener('click', ()=>{
     if (e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
       if(!shown){ open(); return; }
-      if(n){ coinHi=(coinHi+(e.key==='ArrowDown'?1:n-1))%n; markCoinHi(true); }
+      if(n){ let k=0; do{ coinHi=(coinHi+(e.key==='ArrowDown'?1:n-1))%n; }while(ul.children[coinHi].dataset.h && ++k<n); markCoinHi(true); }
     } else if (e.key==='Enter'){
       e.preventDefault();
       const li=shown && ul.children[coinHi], s=li ? li.dataset.s : coinQuery(inp.value);
@@ -1849,10 +1937,30 @@ $('ofClear').addEventListener('click', ()=>{
     if (li) setCoin(li.dataset.s);
   });
 }
+$('starBtn').addEventListener('click', ()=>{
+  const sym=$('coin').value, w=wlLoad(), i=w.indexOf(sym);
+  if(i>=0) w.splice(i,1); else w.push(sym);
+  lsSet(WL_KEY, JSON.stringify(w)); updateStar(); updateScanInfo(); updateDataStatus();
+});
+$('resetSettings').addEventListener('click', ()=>{
+  if(!confirm('Khôi phục toàn bộ tham số về mặc định?')) return;
+  lsDel(SET_KEY); location.reload();
+});
+$('dataExport').addEventListener('click', exportData);
+$('dataImport').addEventListener('click', ()=>$('dataFile').click());
+$('dataFile').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importData(f); });
 $('auto').addEventListener('change', e=>{
   clearInterval(autoTimer);
   if(e.target.checked) autoTimer=setInterval(analyze, 60000);
 });
+restoreSettings(); updateStar(); updateScanInfo(); updateDataStatus();
+(async()=>{ try{
+  if(navigator.storage?.persist){
+    PERSIST=await navigator.storage.persisted();
+    if(!PERSIST) PERSIST=await navigator.storage.persist();
+    updateDataStatus();
+  }
+}catch(e){} })();
 analyze();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
   navigator.serviceWorker.register('sw.js').catch(() => {});
