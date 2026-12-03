@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless strategy sweep for coin-signal-lab.html.
+// Headless strategy sweep for index.html.
 //
 // The app's indicator, signal and backtest functions are pure and dependency-free,
 // so we lift them straight out of the HTML and run them in Node — no browser, no
@@ -33,7 +33,7 @@ const list = (name, fallback) => {
 };
 
 const HTML_PATH = path.resolve(
-  arg('html', path.join(import.meta.dirname, '..', '..', '..', 'coin-signal-lab.html'))
+  arg('html', path.join(import.meta.dirname, '..', '..', '..', 'index.html'))
 );
 const ALL_STRATEGIES = ['score', 'ema', 'macd', 'rsi', 'bb', 'cvd', 'funding'];
 const STRATEGIES = list('strategies', ALL_STRATEGIES);

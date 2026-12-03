@@ -35,7 +35,7 @@ const hit = PATTERNS.find((re) => re.test(text));
 if (hit) {
   console.error(
     `Blocked: this edit looks like it embeds a credential (matched ${hit}).\n` +
-      'coin-signal-lab.html is served to the browser in full — anything in it is public.\n' +
+      'index.html is served to the browser in full — anything in it is public.\n' +
       'Use a keyless public endpoint, or move the authenticated call behind a proxy you control.'
   );
   process.exit(2);

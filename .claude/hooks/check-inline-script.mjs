@@ -18,14 +18,14 @@ try {
   process.exit(0);
 }
 
-if (!/coin-signal-lab\.html$/i.test(filePath) || !fs.existsSync(filePath)) process.exit(0);
+if (!/(^|[\\/])index\.html$/i.test(filePath) || !fs.existsSync(filePath)) process.exit(0);
 
 const html = fs.readFileSync(filePath, 'utf8');
 // Bare <script> only — the two CDN <script src=...> tags have no body to parse.
 const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 
 if (blocks.length === 0) {
-  console.error('coin-signal-lab.html has no inline <script> block left — the app logic was deleted.');
+  console.error('index.html has no inline <script> block left — the app logic was deleted.');
   process.exit(2);
 }
 

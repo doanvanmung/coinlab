@@ -1,11 +1,11 @@
 ---
 name: add-indicator
-description: Add a technical indicator or trading strategy to coin-signal-lab.html, wiring all nine touch points (pure function, compute, score gate, scoring weights, signal branch, strategy option, advanced param input, chart dataset, guide copy). Use when asked to add an indicator, add a strategy, or make the app support a new signal type.
+description: Add a technical indicator or trading strategy to index.html (the Coin Signal Lab app), wiring all nine touch points (pure function, compute, score gate, scoring weights, signal branch, strategy option, advanced param input, chart dataset, guide copy). Use when asked to add an indicator, add a strategy, or make the app support a new signal type.
 ---
 
 # Adding an indicator to Coin Signal Lab
 
-Everything lives in one file: `coin-signal-lab.html`. There is no build step —
+Everything lives in one file: `index.html`. There is no build step —
 edit the HTML directly. A `PostToolUse` hook parses the inline script after every
 edit, so a syntax error comes straight back to you.
 

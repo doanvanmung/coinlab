@@ -1,6 +1,6 @@
 ---
 name: sweep
-description: Run a headless strategy/parameter sweep over coin-signal-lab.html — every strategy x timeframe x coin against live Binance data — and print a ranked table of return, win rate, profit factor and max drawdown versus buy & hold.
+description: Run a headless strategy/parameter sweep over index.html (the Coin Signal Lab app) — every strategy x timeframe x coin against live Binance data — and print a ranked table of return, win rate, profit factor and max drawdown versus buy & hold.
 disable-model-invocation: true
 ---
 
@@ -11,7 +11,7 @@ combination and squinting at the KPI row. This runs the whole grid in Node and
 ranks it.
 
 `sweep.mjs` lifts the pure functions (`fetchCandles`, `compute`, `genSignals`,
-`backtest`, `scoreAt`) straight out of `coin-signal-lab.html` at runtime — there is
+`backtest`, `scoreAt`) straight out of `index.html` at runtime — there is
 no second copy of the logic to drift. It hits the same live Binance endpoints the
 browser does, so the numbers match what the UI shows for the same parameters.
 

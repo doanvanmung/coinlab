@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Walk-forward validation for coin-signal-lab.html.
+// Walk-forward validation for index.html.
 //
 // Every default in this app (atrMult 3, minHold 10, ADX 25) was chosen by
 // optimising on the same three years it was then measured on. That is in-sample
@@ -40,7 +40,7 @@ const list = (n, d) => {
 };
 
 const HTML_PATH = path.resolve(
-  arg('html', path.join(import.meta.dirname, '..', '..', '..', 'coin-signal-lab.html'))
+  arg('html', path.join(import.meta.dirname, '..', '..', '..', 'index.html'))
 );
 const STRATEGIES = list('strategies', ['score', 'ema', 'macd', 'rsi', 'bb']);
 const INTERVALS = list('intervals', ['4h', '1d']);

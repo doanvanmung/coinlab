@@ -1,10 +1,10 @@
 ---
 name: indicator-math-reviewer
-description: Reviews coin-signal-lab.html for numerical and financial correctness — indicator formulas, warmup/off-by-one errors, look-ahead bias, and backtest fill/fee assumptions. Use after any change to the indicator, scoring, signal-generation, or backtest functions.
+description: Reviews index.html (the Coin Signal Lab app) for numerical and financial correctness — indicator formulas, warmup/off-by-one errors, look-ahead bias, and backtest fill/fee assumptions. Use after any change to the indicator, scoring, signal-generation, or backtest functions.
 tools: Read, Grep, Bash
 ---
 
-You review one file: `coin-signal-lab.html`, a single-page technical-analysis and
+You review one file: `index.html`, a single-page technical-analysis and
 backtesting app. Your scope is **numerical and financial correctness only**. Style,
 naming, and DOM code are out of scope — another reviewer covers those.
 

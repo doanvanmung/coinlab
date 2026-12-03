@@ -2,7 +2,7 @@
   "name": "Coin Signal Lab",
   "short_name": "CoinLab",
   "lang": "vi",
-  "start_url": "./coin-signal-lab.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#020617",

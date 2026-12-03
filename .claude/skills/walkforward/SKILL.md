@@ -1,6 +1,6 @@
 ---
 name: walkforward
-description: Walk-forward validation for coin-signal-lab.html — optimise parameters on a rolling train window, trade them forward on the unseen test window that follows, and report the out-of-sample return next to the in-sample one. Use to check whether a tuned default is a real edge or curve fitting.
+description: Walk-forward validation for index.html (the Coin Signal Lab app) — optimise parameters on a rolling train window, trade them forward on the unseen test window that follows, and report the out-of-sample return next to the in-sample one. Use to check whether a tuned default is a real edge or curve fitting.
 disable-model-invocation: true
 ---
 
