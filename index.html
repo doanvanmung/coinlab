@@ -28,8 +28,11 @@
 <style>
   .app-wrap { padding: max(1.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
   @media (max-width: 639px) {
-    th, td { padding: .375rem .5rem; white-space: nowrap; }
+    th, td { padding: .375rem .5rem; }
+    .overflow-x-auto th, .overflow-x-auto td { white-space: nowrap; }
+    .overflow-x-auto td[colspan] { white-space: normal; }
   }
+  @media (max-width: 639px) { #coinSearch { font-size: 16px; } }
   #scanBody td:first-child { position: sticky; left: 0; z-index: 1; background: #0f172a; }
 </style>
 </head>
@@ -51,8 +54,7 @@
   <!-- Controls -->
   <section class="card">
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-      <label class="lbl">Đồng coin<select id="coin" class="inp"></select></label>
-      <label class="lbl">Mã tuỳ chọn (không bắt buộc)<input id="custom" class="inp" list="symList" placeholder="ví dụ ARB, OP, INJ" /><datalist id="symList"></datalist></label>
+      <label class="lbl">Đồng coin<div class="relative"><input id="coinSearch" class="inp w-full" value="BTC" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Tìm coin, ví dụ PEPE" role="combobox" aria-expanded="false" aria-controls="coinList"><input type="hidden" id="coin" value="BTC"><ul id="coinList" role="listbox" class="hidden absolute left-0 right-0 min-w-[15rem] mt-1 z-50 max-h-[60vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-lg shadow-lg"></ul></div></label>
       <label class="lbl">Khung thời gian
         <select id="interval" class="inp">
           <option value="15m">15 phút</option>
@@ -320,7 +322,7 @@
     <div class="card space-y-2">
       <h3 class="font-semibold text-white">Cách sử dụng</h3>
       <ol class="list-decimal ml-5 space-y-1">
-        <li>Chọn đồng coin (hoặc gõ bất kỳ mã USDT nào trên Binance, kể cả mã chỉ có trên Futures), khung thời gian và chiến lược.</li>
+        <li>Gõ tên coin vào ô tìm kiếm để chọn (có cả mã chỉ có trên Futures; gõ mã khác rồi Enter cũng được), khung thời gian và chiến lược.</li>
         <li>Bấm <b>Phân tích</b>. Dấu Mua ▲ / Bán ▼ sẽ hiện trên biểu đồ.</li>
         <li>Đọc phần <b>Khuyến nghị</b> và <b>Vì sao?</b> để hiểu tình trạng hiện tại.</li>
         <li>Xem <b>Backtest</b> – chiến lược từng thua lỗ trên đồng coin/khung thời gian này thì cần hết sức thận trọng.</li>
@@ -450,19 +452,52 @@ async function loadSymbols(){
   return {spot: spot || [], futOnly: (fut || []).filter(x => !s.has(x))};
 }
 
+let SYMBOLS=[];
 function fillCoinSelect(list){
-  const sel = $('coin'), prev = sel.value;
-  if (!list){
-    sel.innerHTML = COINS.map(c=>`<option value="${c}">${c} / USDT</option>`).join('');
-  } else {
+  if (!list) SYMBOLS = COINS.map(s=>({s, fut:false}));
+  else {
     const all = new Set([...list.spot, ...list.futOnly]);
-    const spot = [...COINS.filter(c => !all.has(c)), ...list.spot];
-    const opt = (c, sfx='') => `<option value="${c}">${c} / USDT${sfx}</option>`;
-    sel.innerHTML = `<optgroup label="Spot (+Futures)">${spot.map(c=>opt(c)).join('')}</optgroup>` +
-      (list.futOnly.length ? `<optgroup label="Chỉ Futures">${list.futOnly.map(c=>opt(c,' · Futures')).join('')}</optgroup>` : '');
-    $('symList').innerHTML = [...spot, ...list.futOnly].map(c=>`<option value="${c}">`).join('');
+    SYMBOLS = [...COINS.filter(c=>!all.has(c)), ...list.spot].map(s=>({s, fut:false}))
+      .concat(list.futOnly.map(s=>({s, fut:true})));
   }
-  sel.value = [...sel.options].some(o => o.value === prev) ? prev : 'BTC';
+  if (!$('coinList').classList.contains('hidden')) renderCoinList($('coinSearch').value);
+}
+let coinHi=0;
+function coinQuery(v){ return v.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/USDT$/,''); }
+function renderCoinList(raw){
+  const q=coinQuery(raw||''), ul=$('coinList'), cur=$('coin').value;
+  let rows;
+  if (!q) rows = SYMBOLS.slice(0,50);
+  else {
+    const ex=[], pre=[], con=[];
+    for (const o of SYMBOLS){
+      if (o.s===q) ex.push(o); else if (o.s.startsWith(q)) pre.push(o); else if (o.s.includes(q)) con.push(o);
+    }
+    rows = [...ex, ...pre, ...con].slice(0,50);
+  }
+  ul.innerHTML = rows.length ? rows.map((o,i)=>
+    `<li id="coinOpt${i}" role="option" data-s="${o.s}" aria-selected="${o.s===cur}" class="flex items-center justify-between py-2.5 px-3 cursor-pointer${o.s===cur?' text-sky-300':''}"><span><b>${o.s}</b><span class="text-slate-400"> / USDT</span></span>${o.fut?'<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Futures</span>':'<span class="text-[10px] text-slate-500">Spot</span>'}</li>`).join('')
+    : q ? `<li id="coinOpt0" role="option" data-s="${q}" class="py-2.5 px-3 cursor-pointer">Dùng mã ${q} (tự nhập)</li>` : '';
+  coinHi=0; markCoinHi();
+  ul.classList.remove('hidden'); $('coinSearch').setAttribute('aria-expanded','true');
+}
+function markCoinHi(scroll){
+  const items=$('coinList').children;
+  [...items].forEach((li,i)=>li.classList.toggle('bg-slate-800', i===coinHi));
+  const el=items[coinHi];
+  $('coinSearch').setAttribute('aria-activedescendant', el?el.id:'');
+  if (el && scroll) el.scrollIntoView({block:'nearest'});
+}
+function closeCoinList(){
+  $('coinList').classList.add('hidden');
+  const i=$('coinSearch'); i.setAttribute('aria-expanded','false'); i.removeAttribute('aria-activedescendant');
+  i.value=$('coin').value;
+}
+function setCoin(sym, noAnalyze){
+  const changed = sym!==$('coin').value;
+  $('coin').value=sym;
+  closeCoinList(); $('coinSearch').blur();
+  if (changed && !noAnalyze) analyze();
 }
 
 async function fetchCandles(sym, interval, limit, onProgress){
@@ -1145,8 +1180,7 @@ function obParams(n){
   return {obRange, obStep:Math.max(obRange/60, Math.min(obRange, n('pObStep',0.25)))};
 }
 function selectedSymbol(){
-  const c=$('custom').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  return c || $('coin').value;
+  return $('coin').value;
 }
 
 /* ============================== CHART HELPERS ============================== */
@@ -1771,7 +1805,7 @@ async function scan(){
   }).join('') + (demo?`<tr><td colspan="10" class="text-amber-400 text-xs py-3">⚠️ Một phần hoặc toàn bộ các dòng đang dùng dữ liệu mô phỏng vì không kết nối được API.</td></tr>`:'');
   $('scanBtn').disabled=false; $('scanBtn').textContent='🛰️ Quét thị trường';
 }
-function openCoin(sym){ $('coin').value=sym; $('custom').value=''; showTab('analyze'); analyze(); }
+function openCoin(sym){ setCoin(sym, true); showTab('analyze'); analyze(); }
 
 /* ============================== UI WIRING ============================== */
 function showTab(t){
@@ -1789,8 +1823,32 @@ $('ofClear').addEventListener('click', ()=>{
   localStorage.removeItem(OF_KEY);
   if(STATE) renderOfHist(STATE.sym, STATE.C, STATE.interval);
 });
-['coin','interval','limit','strategy'].forEach(id=>$(id).addEventListener('change', ()=>{ if(id==='coin') $('custom').value=''; analyze(); }));
-$('custom').addEventListener('keydown', e=>{ if(e.key==='Enter') analyze(); });
+['interval','limit','strategy'].forEach(id=>$(id).addEventListener('change', analyze));
+{
+  const inp=$('coinSearch'), ul=$('coinList');
+  const open=()=>{ inp.select(); renderCoinList(''); };
+  inp.addEventListener('focus', open);
+  inp.addEventListener('click', ()=>{ if(ul.classList.contains('hidden')) open(); });
+  inp.addEventListener('input', ()=>renderCoinList(inp.value));
+  inp.addEventListener('blur', closeCoinList);
+  inp.addEventListener('keydown', e=>{
+    const n=ul.children.length, shown=!ul.classList.contains('hidden');
+    if (e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      if(!shown){ open(); return; }
+      if(n){ coinHi=(coinHi+(e.key==='ArrowDown'?1:n-1))%n; markCoinHi(true); }
+    } else if (e.key==='Enter'){
+      e.preventDefault();
+      const li=shown && ul.children[coinHi], s=li ? li.dataset.s : coinQuery(inp.value);
+      if (s) setCoin(s);
+    } else if (e.key==='Escape'){ closeCoinList(); inp.blur(); }
+  });
+  ul.addEventListener('pointerdown', e=>{
+    e.preventDefault();
+    const li=e.target.closest('li[data-s]');
+    if (li) setCoin(li.dataset.s);
+  });
+}
 $('auto').addEventListener('change', e=>{
   clearInterval(autoTimer);
   if(e.target.checked) autoTimer=setInterval(analyze, 60000);
