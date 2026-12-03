@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Coin Signal Lab – Find Buy & Sell Points</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style type="text/tailwindcss">
+  .card { @apply bg-slate-900 border border-slate-800 rounded-2xl p-4; }
+  .lbl { @apply flex flex-col gap-1 text-xs text-slate-400; }
+  .inp { @apply bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500; }
+  .tab { @apply px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800; }
+  .tab.active { @apply bg-sky-600 text-white; }
+  .kpi-t { @apply text-xs uppercase tracking-wide text-slate-400; }
+  .kpi-v { @apply text-xl font-bold mt-1; }
+  th { @apply text-left font-medium text-slate-400 px-3 py-2 border-b border-slate-800; }
+  td { @apply px-3 py-2 border-b border-slate-800/60; }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+<div class="max-w-7xl mx-auto px-4 py-6 space-y-5">
+
+  <!-- Header -->
+  <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl md:text-3xl font-bold">🪙 Coin Signal Lab</h1>
+      <p class="text-slate-400 text-sm">Investigate crypto price action and find potential <span class="text-emerald-400 font-semibold">buy</span> and <span class="text-rose-400 font-semibold">sell</span> points using indicators, confluence scoring and backtesting.</p>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <span id="srcBadge" class="px-2 py-1 rounded-full bg-slate-800 text-slate-300">No data yet</span>
+      <span id="updated" class="text-slate-500"></span>
+    </div>
+  </header>
+
+  <!-- Controls -->
+  <section class="card">
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <label class="lbl">Coin<select id="coin" class="inp"></select></label>
+      <label class="lbl">Custom symbol (optional)<input id="custom" class="inp" placeholder="e.g. ARB, OP, INJ" /></label>
+      <label class="lbl">Timeframe
+        <select id="interval" class="inp">
+          <option value="15m">15 minutes</option>
+          <option value="1h">1 hour</option>
+          <option value="4h" selected>4 hours</option>
+          <option value="1d">1 day</option>
+        </select>
+      </label>
+      <label class="lbl">Candles
+        <select id="limit" class="inp">
+          <option value="200">200</option>
+          <option value="500" selected>500</option>
+          <option value="1000">1000</option>
+        </select>
+      </label>
+      <label class="lbl col-span-2">Signal strategy
+        <select id="strategy" class="inp">
+          <option value="score" selected>⭐ Confluence score (all indicators combined)</option>
+          <option value="ema">EMA crossover (trend following)</option>
+          <option value="macd">MACD crossover (momentum)</option>
+          <option value="rsi">RSI reversal (oversold / overbought)</option>
+          <option value="bb">Bollinger Band bounce (mean reversion)</option>
+        </select>
+      </label>
+    </div>
+
+    <details class="mt-3">
+      <summary class="cursor-pointer text-sm text-sky-400 select-none">Advanced parameters</summary>
+      <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 mt-3">
+        <label class="lbl">EMA fast<input id="pFast" type="number" class="inp" value="20" min="2" /></label>
+        <label class="lbl">EMA slow<input id="pSlow" type="number" class="inp" value="50" min="3" /></label>
+        <label class="lbl">RSI period<input id="pRsi" type="number" class="inp" value="14" min="2" /></label>
+        <label class="lbl">RSI oversold<input id="pOs" type="number" class="inp" value="30" /></label>
+        <label class="lbl">RSI overbought<input id="pOb" type="number" class="inp" value="70" /></label>
+        <label class="lbl">Score threshold<input id="pTh" type="number" class="inp" value="40" min="5" max="95" /></label>
+        <label class="lbl">Stop-loss %<input id="pSl" type="number" class="inp" value="8" min="0" step="0.5" /></label>
+        <label class="lbl">Take-profit %<input id="pTp" type="number" class="inp" value="0" min="0" step="0.5" /></label>
+        <label class="lbl">Fee % / side<input id="pFee" type="number" class="inp" value="0.1" min="0" step="0.01" /></label>
+      </div>
+      <p class="text-xs text-slate-500 mt-2">Set stop-loss / take-profit to 0 to disable them in the backtest.</p>
+    </details>
+
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button id="runBtn" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-5 py-2 rounded-lg">🔍 Analyze</button>
+      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="auto" class="accent-sky-500" /> Auto-refresh every 60s</label>
+      <span id="status" class="text-sm text-slate-400"></span>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <nav class="flex gap-2">
+    <button class="tab active" data-tab="analyze">📈 Analyze</button>
+    <button class="tab" data-tab="scanner">🛰️ Market scanner</button>
+    <button class="tab" data-tab="guide">📘 Guide</button>
+  </nav>
+
+  <!-- ANALYZE TAB -->
+  <main id="tab-analyze" class="space-y-5">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="card"><div class="kpi-t">Price</div><div id="kPrice" class="kpi-v">–</div><div id="kChange" class="text-xs mt-1"></div></div>
+      <div class="card col-span-2 lg:col-span-1"><div class="kpi-t">Recommendation</div><div id="kRec" class="kpi-v">–</div>
+        <div class="w-full h-2 bg-slate-800 rounded-full mt-2 relative overflow-hidden">
+          <div class="absolute inset-0 bg-gradient-to-r from-rose-600 via-slate-500 to-emerald-500 opacity-40"></div>
+          <div id="kGauge" class="absolute top-0 h-2 w-1.5 bg-white rounded" style="left:50%"></div>
+        </div>
+        <div id="kScore" class="text-xs mt-1 text-slate-400"></div>
+      </div>
+      <div class="card"><div class="kpi-t">RSI</div><div id="kRsi" class="kpi-v">–</div><div id="kRsiTxt" class="text-xs mt-1 text-slate-400"></div></div>
+      <div class="card"><div class="kpi-t">Trend</div><div id="kTrend" class="kpi-v">–</div><div id="kTrendTxt" class="text-xs mt-1 text-slate-400"></div></div>
+      <div class="card"><div class="kpi-t">Latest strategy signal</div><div id="kLast" class="kpi-v">–</div><div id="kLastTxt" class="text-xs mt-1 text-slate-400"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h2 class="font-semibold">Price chart & signals</h2>
+        <div class="text-xs text-slate-400">▲ <span class="text-emerald-400">Buy</span> &nbsp; ▼ <span class="text-rose-400">Sell</span> &nbsp; — hover markers for the reason</div>
+      </div>
+      <div class="relative h-[420px] max-h-[600px]"><canvas id="cPrice"></canvas></div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-5">
+      <div class="card"><h3 class="font-semibold mb-2">RSI</h3><div class="relative h-[180px]"><canvas id="cRsi"></canvas></div></div>
+      <div class="card"><h3 class="font-semibold mb-2">MACD (12, 26, 9)</h3><div class="relative h-[180px]"><canvas id="cMacd"></canvas></div></div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-5">
+      <div class="card lg:col-span-1">
+        <h3 class="font-semibold mb-3">🎯 Trade plan</h3>
+        <div id="plan" class="text-sm text-slate-300">Run an analysis to see the plan.</div>
+      </div>
+      <div class="card lg:col-span-2">
+        <h3 class="font-semibold mb-3">🧠 Why? Indicator breakdown</h3>
+        <ul id="reasons" class="space-y-2 text-sm"></ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 class="font-semibold">🧪 Backtest of selected strategy (long-only, $1,000 start)</h3>
+        <span id="btNote" class="text-xs text-slate-500"></span>
+      </div>
+      <div id="btKpis" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-4"></div>
+      <div class="relative h-[240px] mb-4"><canvas id="cEq"></canvas></div>
+      <div class="overflow-x-auto max-h-[320px]">
+        <table class="w-full text-sm"><thead class="sticky top-0 bg-slate-900"><tr><th>#</th><th>Entry</th><th>Entry price</th><th>Exit</th><th>Exit price</th><th>Exit reason</th><th>P/L</th></tr></thead><tbody id="trades"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="font-semibold mb-3">📜 Recent signals</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm"><thead><tr><th>Time</th><th>Signal</th><th>Price</th><th>Since signal</th><th>Reason</th></tr></thead><tbody id="sigLog"></tbody></table>
+      </div>
+    </div>
+  </main>
+
+  <!-- SCANNER TAB -->
+  <section id="tab-scanner" class="hidden space-y-4">
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-semibold">Market scanner</h2>
+          <p class="text-xs text-slate-400">Scores every coin on the selected timeframe and ranks them from strongest buy to strongest sell.</p>
+        </div>
+        <button id="scanBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2 rounded-lg">🛰️ Scan market</button>
+      </div>
+      <div class="overflow-x-auto mt-4">
+        <table class="w-full text-sm">
+          <thead><tr><th>Coin</th><th>Price</th><th>Change (period)</th><th>RSI</th><th>Trend</th><th>MACD</th><th>Score</th><th>Signal</th><th></th></tr></thead>
+          <tbody id="scanBody"><tr><td colspan="9" class="text-slate-500 py-6 text-center">Click “Scan market” to start.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- GUIDE TAB -->
+  <section id="tab-guide" class="hidden grid md:grid-cols-2 gap-5 text-sm text-slate-300">
+    <div class="card space-y-2">
+      <h3 class="font-semibold text-white">How to use</h3>
+      <ol class="list-decimal ml-5 space-y-1">
+        <li>Pick a coin (or type any Binance USDT symbol), timeframe and strategy.</li>
+        <li>Click <b>Analyze</b>. Buy ▲ / Sell ▼ markers appear on the chart.</li>
+        <li>Read the <b>Recommendation</b> and the <b>Why?</b> breakdown for current conditions.</li>
+        <li>Check the <b>Backtest</b> – a strategy that lost money historically on this coin/timeframe deserves caution.</li>
+        <li>Use the <b>Trade plan</b> levels (ATR-based stop & targets, support/resistance) to manage risk.</li>
+        <li>Use the <b>Market scanner</b> to find the coins with the strongest setups right now.</li>
+      </ol>
+    </div>
+    <div class="card space-y-2">
+      <h3 class="font-semibold text-white">Strategies</h3>
+      <p><b>⭐ Confluence score</b> – combines trend (price vs slow EMA), EMA alignment, MACD momentum, RSI and Bollinger position into a score from −100 to +100. Buy when it rises above +threshold, sell when it falls below −threshold.</p>
+      <p><b>EMA crossover</b> – buy when the fast EMA crosses above the slow EMA (golden cross), sell on the opposite. Best in trending markets.</p>
+      <p><b>MACD crossover</b> – buy when MACD crosses above its signal line, sell when it crosses below. Captures momentum shifts.</p>
+      <p><b>RSI reversal</b> – buy when RSI climbs back above the oversold level, sell when it drops back below overbought. Best in ranging markets.</p>
+      <p><b>Bollinger bounce</b> – buy when price re-enters the band from below, sell when it re-enters from above.</p>
+    </div>
+    <div class="card space-y-2">
+      <h3 class="font-semibold text-white">Reading the score</h3>
+      <table class="w-full"><tbody>
+        <tr><td class="text-emerald-400 font-semibold">≥ +60</td><td>Strong buy – most indicators agree</td></tr>
+        <tr><td class="text-emerald-300">+25 to +59</td><td>Buy / bullish bias</td></tr>
+        <tr><td class="text-slate-300">−24 to +24</td><td>Neutral – wait for confirmation</td></tr>
+        <tr><td class="text-rose-300">−59 to −25</td><td>Sell / bearish bias</td></tr>
+        <tr><td class="text-rose-400 font-semibold">≤ −60</td><td>Strong sell</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card space-y-2 border-amber-700/50">
+      <h3 class="font-semibold text-amber-400">⚠️ Risk disclaimer</h3>
+      <p>This tool is for education and research only and is <b>not financial advice</b>. Technical signals are probabilistic, lag price and fail often – especially in news-driven crypto markets. Past backtest results do not guarantee future returns. Always size positions so a stop-loss hit costs only a small % of your capital, and do your own research.</p>
+      <p class="text-xs text-slate-500">Data: Binance public market-data API. If the API is unreachable from your network, the app falls back to clearly-labelled simulated demo data.</p>
+    </div>
+  </section>
+
+  <footer class="text-center text-xs text-slate-600 pt-4">Coin Signal Lab · Educational use only · Not financial advice</footer>
+</div>
+
+<script>
+/* ============================== CONFIG ============================== */
+const COINS = ['BTC','ETH','BNB','SOL','XRP','ADA','DOGE','AVAX','LINK','DOT','TRX','LTC','TON','SUI','NEAR','SHIB'];
+const BASE_PRICE = {BTC:95000,ETH:3400,BNB:650,SOL:190,XRP:2.3,ADA:0.8,DOGE:0.25,AVAX:35,LINK:20,DOT:6,TRX:0.25,LTC:100,TON:5,SUI:3.5,NEAR:5,SHIB:0.00002};
+const INTERVAL_MS = {'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const $ = id => document.getElementById(id);
+const charts = {};
+let STATE = null;
+let autoTimer = null;
+
+/* ============================== FORMATTERS ============================== */
+function fmtP(p){
+  if (p == null || isNaN(p)) return '–';
+  const a = Math.abs(p);
+  const d = a >= 1000 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 5 : 8;
+  return '$' + p.toLocaleString('en-US', {minimumFractionDigits: Math.min(d,2), maximumFractionDigits: d});
+}
+const fmtPct = (v, d=2) => (v >= 0 ? '+' : '') + (v*100).toFixed(d) + '%';
+const pctCls = v => v >= 0 ? 'text-emerald-400' : 'text-rose-400';
+function fmtT(t, interval){
+  const d = new Date(t);
+  const p = n => String(n).padStart(2,'0');
+  const date = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  return interval === '1d' ? date : `${date} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ============================== DATA ============================== */
+async function fetchWithTimeout(url, ms){
+  const ctl = new AbortController();
+  const id = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, {signal: ctl.signal}); } finally { clearTimeout(id); }
+}
+
+async function fetchCandles(sym, interval, limit){
+  const pair = sym.endsWith('USDT') ? sym : sym + 'USDT';
+  const hosts = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com'];
+  let invalid = false;
+  for (const h of hosts){
+    try {
+      const r = await fetchWithTimeout(`${h}/api/v3/klines?symbol=${pair}&interval=${interval}&limit=${limit}`, 8000);
+      if (r.status === 400){ invalid = true; break; }
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (!Array.isArray(d) || !d.length) continue;
+      return {source: 'Binance · live', live: true, candles: d.map(k => ({t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5]}))};
+    } catch(e){ /* try next host */ }
+  }
+  if (invalid) throw new Error(`Symbol ${pair} not found on Binance.`);
+  return {source: 'Demo data · live API unreachable', live: false, candles: demoCandles(sym, interval, limit)};
+}
+
+function demoCandles(sym, interval, n){
+  let seed = [...sym].reduce((a,c) => a*31 + c.charCodeAt(0), 7) % 2147483647;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2*Math.log(rnd()+1e-12)) * Math.cos(2*Math.PI*rnd());
+  const step = INTERVAL_MS[interval];
+  const vol = {'15m':0.004,'1h':0.008,'4h':0.016,'1d':0.035}[interval];
+  let p = (BASE_PRICE[sym] || 10) * (0.8 + rnd()*0.3), drift = 0;
+  const out = []; const start = Date.now() - n*step;
+  for (let i=0;i<n;i++){
+    if (i % 60 === 0) drift = (rnd()-0.5) * vol * 0.6;
+    const o = p; const c = o * Math.exp(drift + vol*gauss());
+    const h = Math.max(o,c) * (1 + Math.abs(gauss())*vol*0.4);
+    const l = Math.min(o,c) * (1 - Math.abs(gauss())*vol*0.4);
+    out.push({t:start+i*step, o, h, l, c, v: 1000*(1+rnd())});
+    p = c;
+  }
+  return out;
+}
+
+/* ============================== INDICATORS ============================== */
+function sma(a,p){ const o=Array(a.length).fill(null); let s=0; for(let i=0;i<a.length;i++){ s+=a[i]; if(i>=p) s-=a[i-p]; if(i>=p-1) o[i]=s/p; } return o; }
+function ema(a,p){
+  const o=Array(a.length).fill(null); const k=2/(p+1); let prev=null, cnt=0, sum=0;
+  for(let i=0;i<a.length;i++){ const v=a[i]; if(v==null) continue;
+    if(prev===null){ sum+=v; cnt++; if(cnt===p){ prev=sum/p; o[i]=prev; } }
+    else { prev = v*k + prev*(1-k); o[i]=prev; } }
+  return o;
+}
+function rsi(c,p=14){
+  const o=Array(c.length).fill(null); if(c.length<=p) return o;
+  let g=0,l=0; for(let i=1;i<=p;i++){ const d=c[i]-c[i-1]; if(d>=0) g+=d; else l-=d; }
+  g/=p; l/=p; o[p] = l===0 ? 100 : 100-100/(1+g/l);
+  for(let i=p+1;i<c.length;i++){ const d=c[i]-c[i-1]; g=(g*(p-1)+Math.max(d,0))/p; l=(l*(p-1)+Math.max(-d,0))/p; o[i] = l===0 ? 100 : 100-100/(1+g/l); }
+  return o;
+}
+function macd(c,f=12,s=26,sig=9){
+  const ef=ema(c,f), es=ema(c,s);
+  const m=c.map((_,i)=> ef[i]!=null && es[i]!=null ? ef[i]-es[i] : null);
+  const sg=ema(m,sig);
+  const h=m.map((v,i)=> v!=null && sg[i]!=null ? v-sg[i] : null);
+  return {m, sg, h};
+}
+function boll(c,p=20,k=2){
+  const mid=sma(c,p), up=[], lo=[];
+  for(let i=0;i<c.length;i++){
+    if(mid[i]==null){ up.push(null); lo.push(null); continue; }
+    let s=0; for(let j=i-p+1;j<=i;j++) s+=(c[j]-mid[i])**2;
+    const sd=Math.sqrt(s/p); up.push(mid[i]+k*sd); lo.push(mid[i]-k*sd);
+  }
+  return {mid, up, lo};
+}
+function atr(C,p=14){
+  const tr=C.map((x,i)=> i===0 ? x.h-x.l : Math.max(x.h-x.l, Math.abs(x.h-C[i-1].c), Math.abs(x.l-C[i-1].c)));
+  const o=Array(C.length).fill(null); let s=0;
+  for(let i=0;i<C.length;i++){ if(i<p){ s+=tr[i]; if(i===p-1) o[i]=s/p; } else o[i]=(o[i-1]*(p-1)+tr[i])/p; }
+  return o;
+}
+
+/* ============================== SCORING ============================== */
+function scoreAt(i,C,I,P){
+  const c=C[i].c; let s=0; const R=[];
+  const add=(w,t)=>{ s+=w; R.push({w,t}); };
+  const es=I.emaS[i], ef=I.emaF[i];
+  if(es!=null) add(c>es?20:-20, c>es ? `Price is above EMA ${P.slow} → primary trend is UP` : `Price is below EMA ${P.slow} → primary trend is DOWN`);
+  if(ef!=null && es!=null) add(ef>es?15:-15, ef>es ? `EMA ${P.fast} is above EMA ${P.slow} (bullish alignment)` : `EMA ${P.fast} is below EMA ${P.slow} (bearish alignment)`);
+  const h=I.macd.h[i], hp=I.macd.h[i-1];
+  if(h!=null){
+    add(h>0?15:-15, h>0 ? 'MACD is above its signal line (bullish momentum)' : 'MACD is below its signal line (bearish momentum)');
+    if(hp!=null) add(h>hp?10:-10, h>hp ? 'MACD histogram rising (momentum improving)' : 'MACD histogram falling (momentum fading)');
+  }
+  const r=I.rsi[i];
+  if(r!=null){
+    if(r<=P.os) add(20, `RSI ${r.toFixed(1)} is oversold (≤ ${P.os}) → bounce potential`);
+    else if(r>=P.ob) add(-20, `RSI ${r.toFixed(1)} is overbought (≥ ${P.ob}) → pullback risk`);
+    else if(r>=50) add(5, `RSI ${r.toFixed(1)} is above 50 (buyers in control)`);
+    else add(-5, `RSI ${r.toFixed(1)} is below 50 (sellers in control)`);
+  }
+  const up=I.bb.up[i], lo=I.bb.lo[i];
+  if(up!=null && up>lo){
+    const pb=(c-lo)/(up-lo);
+    if(pb<=0.05) add(20, `Price at/below lower Bollinger Band (%B ${pb.toFixed(2)}) → stretched to the downside`);
+    else if(pb<=0.2) add(10, `Price near lower Bollinger Band (%B ${pb.toFixed(2)})`);
+    else if(pb>=0.95) add(-20, `Price at/above upper Bollinger Band (%B ${pb.toFixed(2)}) → stretched to the upside`);
+    else if(pb>=0.8) add(-10, `Price near upper Bollinger Band (%B ${pb.toFixed(2)})`);
+    else R.push({w:0, t:`Price is mid-range inside the Bollinger Bands (%B ${pb.toFixed(2)})`});
+  }
+  return {s: Math.max(-100, Math.min(100, Math.round(s))), reasons: R};
+}
+
+function compute(C,P){
+  const c=C.map(x=>x.c);
+  const I={emaF:ema(c,P.fast), emaS:ema(c,P.slow), rsi:rsi(c,P.rsiP), macd:macd(c), bb:boll(c), atr:atr(C)};
+  I.score=C.map((_,i)=> [I.emaS[i], I.rsi[i], I.macd.sg[i], I.macd.h[i-1], I.bb.up[i]].some(v=>v==null) ? null : scoreAt(i,C,I,P).s);
+  return I;
+}
+
+function recLabel(s){
+  if(s>=60) return {t:'STRONG BUY', c:'text-emerald-400'};
+  if(s>=25) return {t:'BUY', c:'text-emerald-300'};
+  if(s>-25) return {t:'NEUTRAL / HOLD', c:'text-slate-200'};
+  if(s>-60) return {t:'SELL', c:'text-rose-300'};
+  return {t:'STRONG SELL', c:'text-rose-400'};
+}
+
+/* ============================== SIGNALS ============================== */
+function genSignals(strategy,C,I,P){
+  const sig=[];
+  const cross=(a,b,i)=>{
+    if([a[i-1],b[i-1],a[i],b[i]].some(v=>v==null)) return 0;
+    if(a[i-1]<=b[i-1] && a[i]>b[i]) return 1;
+    if(a[i-1]>=b[i-1] && a[i]<b[i]) return -1;
+    return 0;
+  };
+  for(let i=1;i<C.length;i++){
+    let t=0, why='';
+    if(strategy==='ema'){
+      const x=cross(I.emaF,I.emaS,i);
+      if(x===1){ t=1; why=`EMA ${P.fast} crossed above EMA ${P.slow} (golden cross)`; }
+      else if(x===-1){ t=-1; why=`EMA ${P.fast} crossed below EMA ${P.slow} (death cross)`; }
+    } else if(strategy==='macd'){
+      const x=cross(I.macd.m,I.macd.sg,i);
+      if(x===1){ t=1; why=`MACD crossed above signal line${I.macd.m[i]<0?' below zero (early reversal)':''}`; }
+      else if(x===-1){ t=-1; why=`MACD crossed below signal line${I.macd.m[i]>0?' above zero (momentum top)':''}`; }
+    } else if(strategy==='rsi'){
+      const a=I.rsi[i-1], b=I.rsi[i];
+      if(a!=null && b!=null){
+        if(a<P.os && b>=P.os){ t=1; why=`RSI climbed out of oversold (${a.toFixed(1)} → ${b.toFixed(1)})`; }
+        else if(a>P.ob && b<=P.ob){ t=-1; why=`RSI dropped out of overbought (${a.toFixed(1)} → ${b.toFixed(1)})`; }
+      }
+    } else if(strategy==='bb'){
+      const lo0=I.bb.lo[i-1], up0=I.bb.up[i-1];
+      if(lo0!=null){
+        if(C[i-1].c<lo0 && C[i].c>=I.bb.lo[i]){ t=1; why='Price bounced back inside the lower Bollinger Band'; }
+        else if(C[i-1].c>up0 && C[i].c<=I.bb.up[i]){ t=-1; why='Price fell back inside the upper Bollinger Band'; }
+      }
+    } else { // score
+      const a=I.score[i-1], b=I.score[i];
+      if(a!=null && b!=null){
+        if(a<P.th && b>=P.th){ t=1; why=`Confluence score rose to ${b} (≥ +${P.th})`; }
+        else if(a>-P.th && b<=-P.th){ t=-1; why=`Confluence score fell to ${b} (≤ −${P.th})`; }
+      }
+    }
+    if(t) sig.push({i, type: t>0?'buy':'sell', price: C[i].c, why});
+  }
+  return sig;
+}
+
+/* ============================== BACKTEST ============================== */
+function backtest(C,sig,P){
+  const fee=P.fee/100, START=1000;
+  let cash=START, qty=0, entry=0, entryI=-1;
+  const trades=[], eq=[]; let peak=START, mdd=0;
+  const sm=new Map(sig.map(s=>[s.i,s]));
+  for(let i=0;i<C.length;i++){
+    const x=C[i];
+    if(qty>0){
+      let px=null, why='';
+      const slPx=entry*(1-P.sl/100), tpPx=entry*(1+P.tp/100);
+      if(P.sl>0 && x.l<=slPx){ px=Math.min(x.o,slPx); why='Stop-loss'; }
+      else if(P.tp>0 && x.h>=tpPx){ px=Math.max(x.o,tpPx); why='Take-profit'; }
+      else if(sm.get(i)?.type==='sell'){ px=x.c; why='Sell signal'; }
+      if(px!=null){
+        const before=qty*entry/(1-fee);
+        cash=qty*px*(1-fee);
+        trades.push({ei:entryI, xi:i, entry, exit:px, why, pnl: cash/before-1});
+        qty=0;
+      }
+    } else if(sm.get(i)?.type==='buy'){
+      qty=cash*(1-fee)/x.c; entry=x.c; entryI=i; cash=0;
+    }
+    const v=cash+qty*x.c; eq.push(v); peak=Math.max(peak,v); mdd=Math.max(mdd,(peak-v)/peak);
+  }
+  let open=null;
+  if(qty>0){ const last=C[C.length-1].c; open={ei:entryI, xi:null, entry, exit:last, why:'Open', pnl:(last*(1-fee))/(entry/(1-fee))-1}; trades.push(open); }
+  const closed=trades.filter(t=>t.xi!=null);
+  const wins=closed.filter(t=>t.pnl>0), losses=closed.filter(t=>t.pnl<=0);
+  const gW=wins.reduce((a,t)=>a+t.pnl,0), gL=Math.abs(losses.reduce((a,t)=>a+t.pnl,0));
+  const bh=C.map(x=>START*(1-fee)*x.c/C[0].c);
+  return {eq, bh, trades, final:eq[eq.length-1], ret:eq[eq.length-1]/START-1, bhRet:bh[bh.length-1]/START-1,
+          winRate: closed.length? wins.length/closed.length : 0, n:closed.length, mdd,
+          pf: gL>0 ? gW/gL : (gW>0 ? Infinity : 0), open};
+}
+
+/* ============================== SUPPORT / RESISTANCE ============================== */
+function levels(C,w=5){
+  const piv=[];
+  for(let i=w;i<C.length-w;i++){
+    let isH=true, isL=true;
+    for(let j=i-w;j<=i+w;j++){ if(C[j].h>C[i].h) isH=false; if(C[j].l<C[i].l) isL=false; }
+    if(isH) piv.push(C[i].h); if(isL) piv.push(C[i].l);
+  }
+  piv.sort((a,b)=>a-b);
+  const cl=[];
+  for(const v of piv){ const last=cl[cl.length-1]; if(last && Math.abs(v-last.v)/last.v<0.006){ last.v=(last.v*last.n+v)/(last.n+1); last.n++; } else cl.push({v,n:1}); }
+  const price=C[C.length-1].c;
+  return {
+    sup: cl.filter(l=>l.v<price).sort((a,b)=>b.v-a.v).slice(0,3),
+    res: cl.filter(l=>l.v>price).sort((a,b)=>a.v-b.v).slice(0,3)
+  };
+}
+
+/* ============================== PARAMS ============================== */
+function params(){
+  const n=(id,d)=>{ const v=parseFloat($(id).value); return isNaN(v)?d:v; };
+  let fast=Math.max(2,Math.round(n('pFast',20))), slow=Math.max(3,Math.round(n('pSlow',50)));
+  if(fast>=slow) slow=fast+1;
+  return {fast, slow, rsiP:Math.max(2,Math.round(n('pRsi',14))), os:n('pOs',30), ob:n('pOb',70), th:n('pTh',40), sl:n('pSl',0), tp:n('pTp',0), fee:n('pFee',0.1)};
+}
+function selectedSymbol(){
+  const c=$('custom').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  return c || $('coin').value;
+}
+
+/* ============================== CHART HELPERS ============================== */
+Chart.defaults.color='#94a3b8';
+Chart.defaults.borderColor='rgba(51,65,85,0.5)';
+Chart.defaults.font.size=11;
+function mkChart(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+const baseOpts=(extra={})=>({
+  responsive:true, maintainAspectRatio:false, animation:false,
+  interaction:{mode:'index', intersect:false},
+  plugins:{legend:{labels:{boxWidth:10, usePointStyle:true}}, tooltip:{filter:it=>it.raw!=null}, ...extra.plugins},
+  scales:{x:{ticks:{maxTicksLimit:8, maxRotation:0}, grid:{display:false}}, ...extra.scales}
+});
+
+/* ============================== ANALYZE ============================== */
+async function analyze(){
+  const sym=selectedSymbol(), interval=$('interval').value, limit=+$('limit').value, strategy=$('strategy').value, P=params();
+  $('runBtn').disabled=true; $('status').textContent=`Loading ${sym} ${interval}…`;
+  try{
+    const {candles:C, source, live}=await fetchCandles(sym, interval, limit);
+    if(C.length < P.slow+30) throw new Error('Not enough candles for the selected parameters.');
+    const I=compute(C,P);
+    const sig=genSignals(strategy,C,I,P);
+    const bt=backtest(C,sig,P);
+    const lv=levels(C);
+    STATE={sym, interval, C, I, sig, bt, lv, P, strategy};
+    $('srcBadge').textContent=source;
+    $('srcBadge').className='px-2 py-1 rounded-full '+(live?'bg-emerald-900/60 text-emerald-300':'bg-amber-900/60 text-amber-300');
+    $('updated').textContent='Updated '+new Date().toLocaleTimeString();
+    render();
+    $('status').textContent=`${sym}/USDT · ${interval} · ${C.length} candles · ${sig.length} signals`;
+  }catch(e){
+    $('status').innerHTML=`<span class="text-rose-400">⚠️ ${e.message}</span>`;
+  }finally{ $('runBtn').disabled=false; }
+}
+
+function render(){
+  const {sym, interval, C, I, sig, bt, lv, P, strategy}=STATE;
+  const n=C.length, last=C[n-1], price=last.c;
+  const labels=C.map(x=>fmtT(x.t,interval));
+
+  // KPIs
+  $('kPrice').textContent=fmtP(price);
+  const chg=price/C[0].c-1, chg1=price/C[n-2].c-1;
+  $('kChange').innerHTML=`<span class="${pctCls(chg1)}">${fmtPct(chg1)}</span> last candle · <span class="${pctCls(chg)}">${fmtPct(chg)}</span> period`;
+  const sc=scoreAt(n-1,C,I,P), rl=recLabel(sc.s);
+  $('kRec').textContent=rl.t; $('kRec').className='kpi-v '+rl.c;
+  $('kGauge').style.left=`calc(${(sc.s+100)/2}% - 3px)`;
+  $('kScore').textContent=`Confluence score: ${sc.s>0?'+':''}${sc.s} / 100`;
+  const r=I.rsi[n-1];
+  $('kRsi').textContent=r.toFixed(1);
+  $('kRsi').className='kpi-v '+(r<=P.os?'text-emerald-400':r>=P.ob?'text-rose-400':'text-slate-100');
+  $('kRsiTxt').textContent=r<=P.os?'Oversold':r>=P.ob?'Overbought':r>=50?'Bullish zone':'Bearish zone';
+  const up=price>I.emaS[n-1] && I.emaF[n-1]>I.emaS[n-1], dn=price<I.emaS[n-1] && I.emaF[n-1]<I.emaS[n-1];
+  $('kTrend').textContent=up?'⬆ Uptrend':dn?'⬇ Downtrend':'↔ Sideways';
+  $('kTrend').className='kpi-v '+(up?'text-emerald-400':dn?'text-rose-400':'text-slate-200');
+  $('kTrendTxt').textContent=`EMA ${P.fast}: ${fmtP(I.emaF[n-1])} · EMA ${P.slow}: ${fmtP(I.emaS[n-1])}`;
+  const ls=sig[sig.length-1];
+  if(ls){
+    $('kLast').textContent=ls.type==='buy'?'▲ BUY':'▼ SELL';
+    $('kLast').className='kpi-v '+(ls.type==='buy'?'text-emerald-400':'text-rose-400');
+    const since=price/ls.price-1;
+    $('kLastTxt').innerHTML=`${n-1-ls.i} candles ago @ ${fmtP(ls.price)} · <span class="${pctCls(since)}">${fmtPct(since)}</span>`;
+  } else { $('kLast').textContent='None'; $('kLast').className='kpi-v text-slate-400'; $('kLastTxt').textContent='No signal in this window'; }
+
+  // Price chart
+  const buy=Array(n).fill(null), sell=Array(n).fill(null);
+  sig.forEach(s=>{ if(s.type==='buy') buy[s.i]=C[s.i].l*0.997; else sell[s.i]=C[s.i].h*1.003; });
+  const sigByI=new Map(sig.map(s=>[s.i,s]));
+  mkChart('cPrice',{type:'line', data:{labels, datasets:[
+    {label:'Price', data:C.map(x=>x.c), borderColor:'#e2e8f0', borderWidth:1.5, pointRadius:0, tension:0.1},
+    {label:`EMA ${P.fast}`, data:I.emaF, borderColor:'#38bdf8', borderWidth:1.2, pointRadius:0},
+    {label:`EMA ${P.slow}`, data:I.emaS, borderColor:'#f59e0b', borderWidth:1.2, pointRadius:0},
+    {label:'BB upper', data:I.bb.up, borderColor:'rgba(167,139,250,0.55)', borderDash:[4,4], borderWidth:1, pointRadius:0},
+    {label:'BB lower', data:I.bb.lo, borderColor:'rgba(167,139,250,0.55)', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:'-1', backgroundColor:'rgba(167,139,250,0.06)'},
+    {label:'Buy', data:buy, showLine:false, pointStyle:'triangle', pointRadius:7, pointHoverRadius:10, backgroundColor:'#22c55e', borderColor:'#14532d'},
+    {label:'Sell', data:sell, showLine:false, pointStyle:'triangle', rotation:180, pointRadius:7, pointHoverRadius:10, backgroundColor:'#ef4444', borderColor:'#7f1d1d'}
+  ]}, options:baseOpts({
+    plugins:{tooltip:{filter:it=>it.raw!=null, callbacks:{label:ctx=>{
+      if(ctx.dataset.label==='Buy'||ctx.dataset.label==='Sell'){ const s=sigByI.get(ctx.dataIndex); return `${ctx.dataset.label.toUpperCase()} @ ${fmtP(s.price)} – ${s.why}`; }
+      return `${ctx.dataset.label}: ${fmtP(ctx.raw)}`; }}}},
+    scales:{y:{position:'right', ticks:{callback:v=>fmtP(v)}}}
+  })});
+
+  // RSI
+  mkChart('cRsi',{type:'line', data:{labels, datasets:[
+    {label:'RSI', data:I.rsi, borderColor:'#a78bfa', borderWidth:1.3, pointRadius:0},
+    {label:`Overbought ${P.ob}`, data:Array(n).fill(P.ob), borderColor:'rgba(239,68,68,0.6)', borderDash:[4,4], borderWidth:1, pointRadius:0},
+    {label:`Oversold ${P.os}`, data:Array(n).fill(P.os), borderColor:'rgba(34,197,94,0.6)', borderDash:[4,4], borderWidth:1, pointRadius:0}
+  ]}, options:baseOpts({scales:{y:{min:0, max:100, position:'right'}}})});
+
+  // MACD
+  mkChart('cMacd',{type:'bar', data:{labels, datasets:[
+    {type:'bar', label:'Histogram', data:I.macd.h, backgroundColor:I.macd.h.map(v=>v>=0?'rgba(34,197,94,0.6)':'rgba(239,68,68,0.6)'), order:2},
+    {type:'line', label:'MACD', data:I.macd.m, borderColor:'#38bdf8', borderWidth:1.2, pointRadius:0, order:1},
+    {type:'line', label:'Signal', data:I.macd.sg, borderColor:'#f59e0b', borderWidth:1.2, pointRadius:0, order:1}
+  ]}, options:baseOpts({scales:{y:{position:'right'}}})});
+
+  renderPlan(sc, price, I.atr[n-1], lv);
+
+  // Reasons
+  $('reasons').innerHTML=sc.reasons.map(x=>{
+    const cls=x.w>0?'text-emerald-400':x.w<0?'text-rose-400':'text-slate-400';
+    const icon=x.w>0?'▲':x.w<0?'▼':'•';
+    return `<li class="flex items-start gap-3"><span class="${cls} w-12 shrink-0 font-mono">${icon} ${x.w>0?'+':''}${x.w}</span><span>${x.t}</span></li>`;
+  }).join('') + `<li class="pt-2 mt-2 border-t border-slate-800 text-slate-400">Total score <b class="${rl.c}">${sc.s>0?'+':''}${sc.s}</b> → <b class="${rl.c}">${rl.t}</b></li>`;
+
+  renderBacktest(C, bt, labels, interval);
+
+  // Signal log
+  $('sigLog').innerHTML = sig.length ? sig.slice(-15).reverse().map(s=>{
+    const since=price/s.price-1, b=s.type==='buy';
+    return `<tr><td class="whitespace-nowrap">${fmtT(C[s.i].t,interval)}</td><td class="${b?'text-emerald-400':'text-rose-400'} font-semibold">${b?'▲ BUY':'▼ SELL'}</td><td>${fmtP(s.price)}</td><td class="${pctCls(since)}">${fmtPct(since)}</td><td class="text-slate-300">${s.why}</td></tr>`;
+  }).join('') : `<tr><td colspan="5" class="text-slate-500 text-center py-4">No signals generated – try another strategy, timeframe or more candles.</td></tr>`;
+}
+
+function renderPlan(sc, price, a, lv){
+  const s1=lv.sup[0]?.v, r1=lv.res[0]?.v;
+  const row=(k,v,cls='')=>`<div class="flex justify-between py-1.5 border-b border-slate-800/60"><span class="text-slate-400">${k}</span><span class="font-semibold ${cls}">${v}</span></div>`;
+  let html='';
+  if(sc.s>=25){
+    const sl=Math.min(price-2*a, s1? s1*0.995 : Infinity);
+    const tp1=r1 && r1>price+0.5*a ? r1 : price+2*a, tp2=price+4*a;
+    const rr=(tp1-price)/(price-sl);
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-emerald-900/40 text-emerald-300 font-semibold">Bullish setup – potential BUY zone</div>`;
+    html+=row('Entry (current)',fmtP(price))+row('Stop-loss',`${fmtP(sl)} (${fmtPct(sl/price-1)})`,'text-rose-400')
+        +row('Target 1',`${fmtP(tp1)} (${fmtPct(tp1/price-1)})`,'text-emerald-400')+row('Target 2',`${fmtP(tp2)} (${fmtPct(tp2/price-1)})`,'text-emerald-400')
+        +row('Risk : Reward (T1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400');
+  } else if(sc.s<=-25){
+    const inval=r1 || price+2*a;
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-rose-900/40 text-rose-300 font-semibold">Bearish setup – consider SELL / take profit</div>`;
+    html+=row('Exit / sell zone (current)',fmtP(price))+row('Re-entry watch zone',s1?fmtP(s1):fmtP(price-2*a),'text-emerald-400')
+        +row('Deeper support',lv.sup[1]?fmtP(lv.sup[1].v):fmtP(price-4*a),'text-emerald-400')
+        +row('Bearish view invalid above',fmtP(inval),'text-rose-400');
+  } else {
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-slate-800 text-slate-200 font-semibold">Neutral – wait for confirmation</div>`;
+    html+=row('Buy trigger (breakout above)',r1?fmtP(r1):fmtP(price+a),'text-emerald-400')
+        +row('Sell trigger (breakdown below)',s1?fmtP(s1):fmtP(price-a),'text-rose-400')
+        +row('Current price',fmtP(price));
+  }
+  html+=row('ATR (14) volatility',`${fmtP(a)} (${(a/price*100).toFixed(2)}%)`);
+  html+=`<div class="mt-3 grid grid-cols-2 gap-3 text-xs">
+    <div><div class="text-slate-400 mb-1">Resistance</div>${lv.res.map(l=>`<div class="text-rose-300">${fmtP(l.v)} <span class="text-slate-500">(${fmtPct(l.v/price-1,1)})</span></div>`).join('')||'<div class="text-slate-500">None found</div>'}</div>
+    <div><div class="text-slate-400 mb-1">Support</div>${lv.sup.map(l=>`<div class="text-emerald-300">${fmtP(l.v)} <span class="text-slate-500">(${fmtPct(l.v/price-1,1)})</span></div>`).join('')||'<div class="text-slate-500">None found</div>'}</div>
+  </div>
+  <p class="text-xs text-slate-500 mt-3">Tip: risk no more than 1–2% of your capital per trade (position size = risk $ ÷ distance to stop).</p>`;
+  $('plan').innerHTML=html;
+}
+
+function renderBacktest(C, bt, labels, interval){
+  const k=(t,v,cls='')=>`<div class="bg-slate-800/60 rounded-xl p-3"><div class="kpi-t">${t}</div><div class="text-lg font-bold mt-1 ${cls}">${v}</div></div>`;
+  const edge=bt.ret-bt.bhRet;
+  $('btKpis').innerHTML=
+    k('Strategy return',fmtPct(bt.ret),pctCls(bt.ret))+
+    k('Buy & hold',fmtPct(bt.bhRet),pctCls(bt.bhRet))+
+    k('Edge vs hold',fmtPct(edge),pctCls(edge))+
+    k('Win rate',bt.n?(bt.winRate*100).toFixed(0)+'%':'–',bt.winRate>=0.5?'text-emerald-400':'text-amber-400')+
+    k('Closed trades',bt.n)+
+    k('Max drawdown',bt.mdd?'-'+(bt.mdd*100).toFixed(1)+'%':'0%','text-rose-400');
+  $('btNote').textContent=`Profit factor: ${bt.pf===Infinity?'∞':bt.pf.toFixed(2)} · Final equity: $${bt.final.toFixed(2)}${bt.open?' · position currently OPEN':''}`;
+  mkChart('cEq',{type:'line', data:{labels, datasets:[
+    {label:'Strategy equity', data:bt.eq, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.08)', fill:true, borderWidth:1.5, pointRadius:0},
+    {label:'Buy & hold', data:bt.bh, borderColor:'#64748b', borderDash:[4,4], borderWidth:1.2, pointRadius:0}
+  ]}, options:baseOpts({scales:{y:{position:'right', ticks:{callback:v=>'$'+Math.round(v)}}}})});
+  $('trades').innerHTML = bt.trades.length ? bt.trades.slice().reverse().map((t,idx)=>`<tr>
+    <td class="text-slate-500">${bt.trades.length-idx}</td>
+    <td class="whitespace-nowrap">${fmtT(C[t.ei].t,interval)}</td><td>${fmtP(t.entry)}</td>
+    <td class="whitespace-nowrap">${t.xi!=null?fmtT(C[t.xi].t,interval):'<span class="text-sky-400">open</span>'}</td><td>${fmtP(t.exit)}</td>
+    <td class="text-slate-300">${t.why}</td><td class="${pctCls(t.pnl)} font-semibold">${fmtPct(t.pnl)}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="text-slate-500 text-center py-4">No trades in this window.</td></tr>`;
+}
+
+/* ============================== SCANNER ============================== */
+async function scan(){
+  const interval=$('interval').value, P=params();
+  $('scanBtn').disabled=true; $('scanBtn').textContent='Scanning…';
+  $('scanBody').innerHTML=`<tr><td colspan="9" class="text-slate-400 py-6 text-center">Scanning ${COINS.length} coins on ${interval}…</td></tr>`;
+  const res=await Promise.all(COINS.map(async sym=>{
+    try{
+      const {candles:C, live}=await fetchCandles(sym, interval, 300);
+      const I=compute(C,P); const n=C.length; const sc=scoreAt(n-1,C,I,P);
+      return {sym, live, price:C[n-1].c, chg:C[n-1].c/C[0].c-1, rsi:I.rsi[n-1], trend:C[n-1].c>I.emaS[n-1]?'up':'down', macd:I.macd.h[n-1], score:sc.s};
+    }catch(e){ return {sym, err:e.message}; }
+  }));
+  const ok=res.filter(r=>!r.err).sort((a,b)=>b.score-a.score);
+  const demo=ok.some(r=>!r.live);
+  $('scanBody').innerHTML = ok.map(r=>{
+    const rl=recLabel(r.score);
+    return `<tr class="hover:bg-slate-800/40">
+      <td class="font-semibold">${r.sym}</td><td>${fmtP(r.price)}</td><td class="${pctCls(r.chg)}">${fmtPct(r.chg)}</td>
+      <td class="${r.rsi<=P.os?'text-emerald-400':r.rsi>=P.ob?'text-rose-400':''}">${r.rsi.toFixed(1)}</td>
+      <td class="${r.trend==='up'?'text-emerald-400':'text-rose-400'}">${r.trend==='up'?'⬆ Up':'⬇ Down'}</td>
+      <td class="${r.macd>=0?'text-emerald-400':'text-rose-400'}">${r.macd>=0?'Bullish':'Bearish'}</td>
+      <td><div class="flex items-center gap-2"><div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="${r.score>=0?'bg-emerald-500':'bg-rose-500'} h-full" style="width:${Math.abs(r.score)}%"></div></div><span class="font-mono">${r.score>0?'+':''}${r.score}</span></div></td>
+      <td class="${rl.c} font-semibold whitespace-nowrap">${rl.t}</td>
+      <td><button class="text-sky-400 hover:underline" onclick="openCoin('${r.sym}')">Analyze →</button></td></tr>`;
+  }).join('') + (demo?`<tr><td colspan="9" class="text-amber-400 text-xs py-3">⚠️ Some or all rows use simulated demo data because the live API was unreachable.</td></tr>`:'');
+  $('scanBtn').disabled=false; $('scanBtn').textContent='🛰️ Scan market';
+}
+function openCoin(sym){ $('coin').value=sym; $('custom').value=''; showTab('analyze'); analyze(); }
+
+/* ============================== UI WIRING ============================== */
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
+  ['analyze','scanner','guide'].forEach(x=>$('tab-'+x).classList.toggle('hidden', x!==t));
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+$('coin').innerHTML=COINS.map(c=>`<option value="${c}">${c} / USDT</option>`).join('');
+$('runBtn').addEventListener('click', analyze);
+$('scanBtn').addEventListener('click', scan);
+['coin','interval','limit','strategy'].forEach(id=>$(id).addEventListener('change', ()=>{ if(id==='coin') $('custom').value=''; analyze(); }));
+$('custom').addEventListener('keydown', e=>{ if(e.key==='Enter') analyze(); });
+$('auto').addEventListener('change', e=>{
+  clearInterval(autoTimer);
+  if(e.target.checked) autoTimer=setInterval(analyze, 60000);
+});
+analyze();
+</script>
+</body>
+</html>
