@@ -1,9 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Coin Signal Lab – Find Buy & Sell Points</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#020617">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CoinLab">
+<title>Coin Signal Lab – Tìm điểm Mua &amp; Bán</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style type="text/tailwindcss">
@@ -17,18 +25,25 @@
   th { @apply text-left font-medium text-slate-400 px-3 py-2 border-b border-slate-800; }
   td { @apply px-3 py-2 border-b border-slate-800/60; }
 </style>
+<style>
+  .app-wrap { padding: max(1.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  @media (max-width: 639px) {
+    th, td { padding: .375rem .5rem; white-space: nowrap; }
+  }
+  #scanBody td:first-child { position: sticky; left: 0; z-index: 1; background: #0f172a; }
+</style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
-<div class="max-w-7xl mx-auto px-4 py-6 space-y-5">
+<div class="max-w-7xl mx-auto app-wrap space-y-5">
 
   <!-- Header -->
   <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
     <div>
       <h1 class="text-2xl md:text-3xl font-bold">🪙 Coin Signal Lab</h1>
-      <p class="text-slate-400 text-sm">Investigate crypto price action and find potential <span class="text-emerald-400 font-semibold">buy</span> and <span class="text-rose-400 font-semibold">sell</span> points using indicators, confluence scoring and backtesting.</p>
+      <p class="text-slate-400 text-sm">Phân tích diễn biến giá crypto và tìm điểm <span class="text-emerald-400 font-semibold">mua</span> / <span class="text-rose-400 font-semibold">bán</span> tiềm năng bằng chỉ báo kỹ thuật, điểm hợp lưu và backtest.</p>
     </div>
     <div class="flex items-center gap-2 text-xs">
-      <span id="srcBadge" class="px-2 py-1 rounded-full bg-slate-800 text-slate-300">No data yet</span>
+      <span id="srcBadge" class="px-2 py-1 rounded-full bg-slate-800 text-slate-300">Chưa có dữ liệu</span>
       <span id="updated" class="text-slate-500"></span>
     </div>
   </header>
@@ -36,69 +51,152 @@
   <!-- Controls -->
   <section class="card">
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-      <label class="lbl">Coin<select id="coin" class="inp"></select></label>
-      <label class="lbl">Custom symbol (optional)<input id="custom" class="inp" placeholder="e.g. ARB, OP, INJ" /></label>
-      <label class="lbl">Timeframe
+      <label class="lbl">Đồng coin<select id="coin" class="inp"></select></label>
+      <label class="lbl">Mã tuỳ chọn (không bắt buộc)<input id="custom" class="inp" list="symList" placeholder="ví dụ ARB, OP, INJ" /><datalist id="symList"></datalist></label>
+      <label class="lbl">Khung thời gian
         <select id="interval" class="inp">
-          <option value="15m">15 minutes</option>
-          <option value="1h">1 hour</option>
-          <option value="4h" selected>4 hours</option>
-          <option value="1d">1 day</option>
+          <option value="15m">15 phút</option>
+          <option value="1h">1 giờ</option>
+          <option value="4h" selected>4 giờ</option>
+          <option value="1d">1 ngày</option>
         </select>
       </label>
-      <label class="lbl">Candles
+      <label class="lbl">Lịch sử
         <select id="limit" class="inp">
-          <option value="200">200</option>
-          <option value="500" selected>500</option>
-          <option value="1000">1000</option>
+          <option value="10">10 nến</option>
+          <option value="50">50 nến</option>
+          <option value="100">100 nến</option>
+          <option value="200">200 nến</option>
+          <option value="500" selected>500 nến</option>
+          <option value="1000">1000 nến</option>
+          <option value="1y">1 năm</option>
+          <option value="2y">2 năm</option>
+          <option value="3y">3 năm</option>
         </select>
       </label>
-      <label class="lbl col-span-2">Signal strategy
+      <label class="lbl col-span-2">Chiến lược tín hiệu
         <select id="strategy" class="inp">
-          <option value="score" selected>⭐ Confluence score (all indicators combined)</option>
-          <option value="ema">EMA crossover (trend following)</option>
-          <option value="macd">MACD crossover (momentum)</option>
-          <option value="rsi">RSI reversal (oversold / overbought)</option>
-          <option value="bb">Bollinger Band bounce (mean reversion)</option>
+          <option value="score" selected>⭐ Điểm hợp lưu (kết hợp mọi chỉ báo)</option>
+          <option value="ema">Giao cắt EMA (theo xu hướng)</option>
+          <option value="macd">Giao cắt MACD (động lượng)</option>
+          <option value="rsi">Đảo chiều RSI (quá bán / quá mua)</option>
+          <option value="bb">Bật dải Bollinger (hồi về trung bình)</option>
+          <option value="cvd">CVD – lực mua/bán chủ động</option>
+          <option value="funding">Funding cực đoan (ngược đám đông)</option>
         </select>
       </label>
     </div>
 
     <details class="mt-3">
-      <summary class="cursor-pointer text-sm text-sky-400 select-none">Advanced parameters</summary>
-      <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 mt-3">
-        <label class="lbl">EMA fast<input id="pFast" type="number" class="inp" value="20" min="2" /></label>
-        <label class="lbl">EMA slow<input id="pSlow" type="number" class="inp" value="50" min="3" /></label>
-        <label class="lbl">RSI period<input id="pRsi" type="number" class="inp" value="14" min="2" /></label>
-        <label class="lbl">RSI oversold<input id="pOs" type="number" class="inp" value="30" /></label>
-        <label class="lbl">RSI overbought<input id="pOb" type="number" class="inp" value="70" /></label>
-        <label class="lbl">Score threshold<input id="pTh" type="number" class="inp" value="40" min="5" max="95" /></label>
-        <label class="lbl">Stop-loss %<input id="pSl" type="number" class="inp" value="8" min="0" step="0.5" /></label>
-        <label class="lbl">Take-profit %<input id="pTp" type="number" class="inp" value="0" min="0" step="0.5" /></label>
-        <label class="lbl">Fee % / side<input id="pFee" type="number" class="inp" value="0.1" min="0" step="0.01" /></label>
+      <summary class="cursor-pointer text-sm text-sky-400 select-none">Tham số nâng cao</summary>
+      <div class="mt-3 text-xs uppercase tracking-wide text-slate-500">Tín hiệu</div>
+      <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 mt-2">
+        <label class="lbl">Lọc chế độ thị trường
+          <select id="pRegime" class="inp">
+            <option value="on" selected>Bật (theo ADX)</option>
+            <option value="off">Tắt</option>
+          </select>
+        </label>
+        <label class="lbl">Ngưỡng ADX<input id="pAdxTh" type="number" class="inp" value="25" min="5" max="60" /></label>
+        <label class="lbl">Nắm giữ tối thiểu (nến)<input id="pMinHold" type="number" class="inp" value="10" min="0" step="1" /></label>
+        <label class="lbl">EMA nhanh<input id="pFast" type="number" class="inp" value="20" min="2" /></label>
+        <label class="lbl">EMA chậm<input id="pSlow" type="number" class="inp" value="50" min="3" /></label>
+        <label class="lbl">Chu kỳ RSI<input id="pRsi" type="number" class="inp" value="14" min="2" /></label>
+        <label class="lbl">RSI quá bán<input id="pOs" type="number" class="inp" value="30" /></label>
+        <label class="lbl">RSI quá mua<input id="pOb" type="number" class="inp" value="70" /></label>
+        <label class="lbl">Ngưỡng điểm<input id="pTh" type="number" class="inp" value="40" min="5" max="95" /></label>
+        <label class="lbl">Chu kỳ CVD<input id="pCvdP" type="number" class="inp" value="20" min="3" step="1" /></label>
+        <label class="lbl">Ngưỡng CVD %<input id="pCvdTh" type="number" class="inp" value="5" min="0" max="50" step="0.5" /></label>
+        <label class="lbl">Trọng số CVD trong điểm<input id="pCvdW" type="number" class="inp" value="0" min="0" max="30" step="5" /></label>
+        <label class="lbl">Funding 24h cao %<input id="pFundHi" type="number" class="inp" value="0.1" step="0.01" /></label>
+        <label class="lbl">Funding 24h thấp %<input id="pFundLo" type="number" class="inp" value="0" step="0.01" /></label>
       </div>
-      <p class="text-xs text-slate-500 mt-2">Set stop-loss / take-profit to 0 to disable them in the backtest.</p>
+
+      <div class="mt-4 text-xs uppercase tracking-wide text-slate-500">Hợp đồng tương lai</div>
+      <div class="grid grid-cols-3 md:grid-cols-4 gap-3 mt-2">
+        <label class="lbl">Chiều giao dịch
+          <select id="pSide" class="inp">
+            <option value="both" selected>Long + Short</option>
+            <option value="long">Chỉ Long</option>
+          </select>
+        </label>
+        <label class="lbl">Đòn bẩy<input id="pLev" type="number" class="inp" value="1" min="1" max="50" step="1" /></label>
+        <label class="lbl">Ký quỹ duy trì %<input id="pMaint" type="number" class="inp" value="0.5" min="0" step="0.1" /></label>
+        <label class="lbl">Funding lịch sử
+          <select id="pRealFund" class="inp">
+            <option value="on" selected>Thật (Binance)</option>
+            <option value="off">Ước lượng cố định</option>
+          </select>
+        </label>
+        <label class="lbl">Funding % / lần<input id="pFunding" type="number" class="inp" value="0.01" min="-1" step="0.005" /></label>
+        <label class="lbl">Số lần funding / nến<input id="pFundPerBar" type="number" class="inp" value="0.5" min="0" step="0.25" /></label>
+      </div>
+      <p class="text-xs text-slate-500 mt-2">
+        <b>Đòn bẩy &gt; 1</b> bật kiểm tra thanh lý: backtest dùng giá cực trị bất lợi <em>trong nến</em>,
+        nên tài khoản cháy giữa phiên chứ không đợi nến đóng. Tổ hợp bị cháy hiện <b>💀 THANH LÝ</b> và vốn về 0.
+        <b>Ký quỹ duy trì</b> khiến lệnh bị đóng khi vốn còn lại chạm mức này, chứ không phải khi về 0 —
+        sàn thật đóng sớm hơn, nên mốc 0 là lạc quan.
+        <b>Funding lịch sử thật</b> tải từ Binance USD-M (3 lần/ngày, đúng từng mốc); nếu không tải được
+        thì tự quay về ước lượng cố định bên cạnh. Vị thế Long trả khi funding dương, Short nhận.
+      </p>
+
+      <div class="mt-4 text-xs uppercase tracking-wide text-slate-500">Rủi ro &amp; thoát lệnh</div>
+      <div class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3 mt-2">
+        <label class="lbl">Rủi ro % / lệnh<input id="pRiskPct" type="number" class="inp" value="0" min="0" max="100" step="0.25" /></label>
+        <label class="lbl">Kiểu cắt lỗ
+          <select id="pStopMode" class="inp">
+            <option value="atr" selected>Theo bội số ATR</option>
+            <option value="pct">Theo % cố định</option>
+          </select>
+        </label>
+        <label class="lbl">Cắt lỗ × ATR<input id="pAtrMult" type="number" class="inp" value="3" min="0" step="0.25" /></label>
+        <label class="lbl">Cắt lỗ %<input id="pSl" type="number" class="inp" value="8" min="0" step="0.5" /></label>
+        <label class="lbl">Dời stop × ATR<input id="pTrail" type="number" class="inp" value="0" min="0" step="0.25" /></label>
+        <label class="lbl">Chốt một phần tại R<input id="pScaleR" type="number" class="inp" value="0" min="0" step="0.5" /></label>
+        <label class="lbl">Thoát theo thời gian (nến)<input id="pTimeStop" type="number" class="inp" value="0" min="0" step="1" /></label>
+        <label class="lbl">Điểm thoát lệnh<input id="pExitTh" type="number" class="inp" value="-100" min="-100" max="100" /></label>
+        <label class="lbl">Chốt lời %<input id="pTp" type="number" class="inp" value="0" min="0" step="0.5" /></label>
+        <label class="lbl">Phí % / chiều<input id="pFee" type="number" class="inp" value="0.05" min="0" step="0.01" /></label>
+        <label class="lbl">Trượt giá % / chiều<input id="pSlip" type="number" class="inp" value="0.02" min="0" step="0.01" /></label>
+        <label class="lbl">Vùng lệnh: phạm vi ± %<input id="pObRange" type="number" class="inp" value="3" min="0.5" max="20" step="0.5" /></label>
+        <label class="lbl">Vùng lệnh: độ rộng mỗi vùng %<input id="pObStep" type="number" class="inp" value="0.25" min="0.05" max="5" step="0.05" /></label>
+      </div>
+      <p class="text-xs text-slate-500 mt-2">
+        <b>Rủi ro % / lệnh</b> quyết định khối lượng: đặt 2 thì chạm cắt lỗ mất đúng 2% vốn, khối lượng
+        tính ngược từ khoảng cách stop và không bao giờ vượt đòn bẩy. Đặt <b>0</b> là dồn toàn bộ vốn mỗi
+        lệnh — đó là lý do backtest cũ sụt giảm 40–47%, và không ai giao dịch thật như vậy.
+        <b>Phí</b> mặc định 0,05% là mức taker futures (spot là 0,1%); <b>trượt giá</b> 0,02% mỗi chiều là
+        ước lượng thận trọng cho lệnh thị trường trên cặp thanh khoản cao.
+        Đặt 0 để tắt chốt lời, stop dời theo giá, chốt một phần và thoát theo thời gian.
+        <b>Kiểu cắt lỗ</b> quyết định mức cắt lỗ mà <em>cả</em> backtest lẫn kế hoạch giao dịch dùng chung.
+        Mặc định <b>3×ATR</b> được chọn từ dữ liệu 3 năm (+14,6% so với +2,9% của mức 8% cố định);
+        2×ATR quá chặt (−11,6%), 6×ATR quá rộng (−2,7%). Nếu bạn ưu tiên <em>không bao giờ bị thanh lý</em>,
+        dùng 4×ATR: lợi nhuận thấp hơn (+5,2%) nhưng 0/40 tổ hợp cháy tài khoản.
+        <b>Điểm thoát lệnh</b> đóng lệnh mua khi điểm hợp lưu rơi xuống mức này, <em>bổ sung thêm</em>
+        cho tín hiệu bán của chính chiến lược: +10 thoát sớm và giữ được nhiều lợi nhuận hơn, −100 tắt
+        hẳn và để chiến lược tự quyết định thoát lệnh.
+      </p>
     </details>
 
     <div class="mt-4 flex flex-wrap items-center gap-3">
-      <button id="runBtn" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-5 py-2 rounded-lg">🔍 Analyze</button>
-      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="auto" class="accent-sky-500" /> Auto-refresh every 60s</label>
+      <button id="runBtn" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-5 py-2 rounded-lg">🔍 Phân tích</button>
+      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="auto" class="accent-sky-500" /> Tự động làm mới mỗi 60 giây</label>
       <span id="status" class="text-sm text-slate-400"></span>
     </div>
   </section>
 
   <!-- Tabs -->
   <nav class="flex gap-2">
-    <button class="tab active" data-tab="analyze">📈 Analyze</button>
-    <button class="tab" data-tab="scanner">🛰️ Market scanner</button>
-    <button class="tab" data-tab="guide">📘 Guide</button>
+    <button class="tab active" data-tab="analyze">📈 Phân tích</button>
+    <button class="tab" data-tab="scanner">🛰️ Quét thị trường</button>
+    <button class="tab" data-tab="guide">📘 Hướng dẫn</button>
   </nav>
 
   <!-- ANALYZE TAB -->
   <main id="tab-analyze" class="space-y-5">
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-      <div class="card"><div class="kpi-t">Price</div><div id="kPrice" class="kpi-v">–</div><div id="kChange" class="text-xs mt-1"></div></div>
-      <div class="card col-span-2 lg:col-span-1"><div class="kpi-t">Recommendation</div><div id="kRec" class="kpi-v">–</div>
+      <div class="card"><div class="kpi-t">Giá</div><div id="kPrice" class="kpi-v">–</div><div id="kChange" class="text-xs mt-1"></div></div>
+      <div class="card col-span-2 lg:col-span-1"><div class="kpi-t">Khuyến nghị</div><div id="kRec" class="kpi-v">–</div>
         <div class="w-full h-2 bg-slate-800 rounded-full mt-2 relative overflow-hidden">
           <div class="absolute inset-0 bg-gradient-to-r from-rose-600 via-slate-500 to-emerald-500 opacity-40"></div>
           <div id="kGauge" class="absolute top-0 h-2 w-1.5 bg-white rounded" style="left:50%"></div>
@@ -106,50 +204,94 @@
         <div id="kScore" class="text-xs mt-1 text-slate-400"></div>
       </div>
       <div class="card"><div class="kpi-t">RSI</div><div id="kRsi" class="kpi-v">–</div><div id="kRsiTxt" class="text-xs mt-1 text-slate-400"></div></div>
-      <div class="card"><div class="kpi-t">Trend</div><div id="kTrend" class="kpi-v">–</div><div id="kTrendTxt" class="text-xs mt-1 text-slate-400"></div></div>
-      <div class="card"><div class="kpi-t">Latest strategy signal</div><div id="kLast" class="kpi-v">–</div><div id="kLastTxt" class="text-xs mt-1 text-slate-400"></div></div>
+      <div class="card"><div class="kpi-t">Xu hướng</div><div id="kTrend" class="kpi-v">–</div><div id="kTrendTxt" class="text-xs mt-1 text-slate-400"></div></div>
+      <div class="card"><div class="kpi-t">Tín hiệu mới nhất</div><div id="kLast" class="kpi-v">–</div><div id="kLastTxt" class="text-xs mt-1 text-slate-400"></div></div>
     </div>
 
     <div class="card">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h2 class="font-semibold">Price chart & signals</h2>
-        <div class="text-xs text-slate-400">▲ <span class="text-emerald-400">Buy</span> &nbsp; ▼ <span class="text-rose-400">Sell</span> &nbsp; — hover markers for the reason</div>
+        <h2 class="font-semibold">Biểu đồ giá &amp; tín hiệu</h2>
+        <div class="text-xs text-slate-400">▲ <span class="text-emerald-400">Mua</span> &nbsp; ▼ <span class="text-rose-400">Bán</span> &nbsp; — di chuột lên dấu để xem lý do</div>
       </div>
       <div class="relative h-[420px] max-h-[600px]"><canvas id="cPrice"></canvas></div>
     </div>
 
-    <div class="grid lg:grid-cols-2 gap-5">
+    <div class="grid lg:grid-cols-3 gap-5">
       <div class="card"><h3 class="font-semibold mb-2">RSI</h3><div class="relative h-[180px]"><canvas id="cRsi"></canvas></div></div>
       <div class="card"><h3 class="font-semibold mb-2">MACD (12, 26, 9)</h3><div class="relative h-[180px]"><canvas id="cMacd"></canvas></div></div>
+      <div class="card"><h3 class="font-semibold mb-2">CVD – mua/bán chủ động <span id="cvdTitle" class="text-slate-400 font-normal text-xs"></span></h3><div class="relative h-[180px]"><canvas id="cCvd"></canvas></div></div>
+    </div>
+
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 class="font-semibold">📊 Vùng lệnh, Long/Short, OI &amp; thanh lý</h3>
+        <span id="ofNote" class="text-xs text-slate-500"></span>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-5">
+        <div>
+          <div id="obInfo" class="text-xs text-slate-400 mb-2"></div>
+          <div class="relative h-[380px]"><canvas id="cZones"></canvas></div>
+          <div id="obWalls" class="text-xs mt-2 space-y-1"></div>
+        </div>
+        <div>
+          <div id="lsKpis" class="grid grid-cols-3 gap-2 mb-3"></div>
+          <div class="relative h-[240px]"><canvas id="cLs"></canvas></div>
+          <div id="lsNote" class="text-xs mt-2 space-y-1"></div>
+        </div>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-5 mt-5 pt-4 border-t border-slate-800">
+        <div>
+          <h4 class="font-semibold text-sm mb-2">💥 Thanh lý trực tiếp <span id="liqStatus" class="text-xs text-slate-500 font-normal"></span></h4>
+          <div id="liqSum" class="text-xs mb-2"></div>
+          <div class="max-h-[220px] overflow-y-auto"><table class="w-full text-xs"><tbody id="liqBody"></tbody></table></div>
+        </div>
+        <div>
+          <h4 class="font-semibold text-sm mb-2">🗂️ Nhật ký vùng lệnh &amp; L/S <span class="text-xs text-slate-500 font-normal">· lưu trên trình duyệt này, tự chấm điểm khi đủ mẫu</span></h4>
+          <div id="ofHist" class="text-xs space-y-1"></div>
+          <div class="mt-2 flex gap-4 text-xs">
+            <button id="ofExport" class="text-sky-400 hover:underline">Xuất CSV</button>
+            <button id="ofClear" class="text-rose-400 hover:underline">Xoá nhật ký</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="grid lg:grid-cols-3 gap-5">
       <div class="card lg:col-span-1">
-        <h3 class="font-semibold mb-3">🎯 Trade plan</h3>
-        <div id="plan" class="text-sm text-slate-300">Run an analysis to see the plan.</div>
+        <h3 class="font-semibold mb-3">🎯 Kế hoạch giao dịch</h3>
+        <div id="plan" class="text-sm text-slate-300">Chạy phân tích để xem kế hoạch.</div>
       </div>
       <div class="card lg:col-span-2">
-        <h3 class="font-semibold mb-3">🧠 Why? Indicator breakdown</h3>
+        <h3 class="font-semibold mb-3">🧠 Vì sao? Phân tích từng chỉ báo</h3>
         <ul id="reasons" class="space-y-2 text-sm"></ul>
       </div>
     </div>
 
     <div class="card">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h3 class="font-semibold">🧪 Backtest of selected strategy (long-only, $1,000 start)</h3>
+        <h3 class="font-semibold">🧪 Backtest chiến lược đã chọn <span id="btMode" class="text-slate-400 font-normal"></span></h3>
         <span id="btNote" class="text-xs text-slate-500"></span>
       </div>
       <div id="btKpis" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-4"></div>
       <div class="relative h-[240px] mb-4"><canvas id="cEq"></canvas></div>
+      <div id="btMc" class="mb-4"></div>
       <div class="overflow-x-auto max-h-[320px]">
-        <table class="w-full text-sm"><thead class="sticky top-0 bg-slate-900"><tr><th>#</th><th>Entry</th><th>Entry price</th><th>Exit</th><th>Exit price</th><th>Exit reason</th><th>P/L</th></tr></thead><tbody id="trades"></tbody></table>
+        <table class="w-full text-sm"><thead class="sticky top-0 bg-slate-900"><tr><th>#</th><th>Chiều</th><th>Vào lệnh</th><th>Giá vào</th><th>Thoát</th><th>Giá thoát</th><th>Lý do thoát</th><th>Lãi/Lỗ</th></tr></thead><tbody id="trades"></tbody></table>
       </div>
     </div>
 
     <div class="card">
-      <h3 class="font-semibold mb-3">📜 Recent signals</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <h3 class="font-semibold">🔬 Backtest riêng 5 tín hiệu gần nhất</h3>
+        <span class="text-xs text-slate-500">Mỗi tín hiệu được chạy lại độc lập, dùng mức cắt lỗ và mục tiêu đúng tại cây nến đó</span>
+      </div>
+      <div id="forensics" class="grid md:grid-cols-2 xl:grid-cols-3 gap-3 mt-3"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="font-semibold mb-3">📜 Tín hiệu gần đây</h3>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm"><thead><tr><th>Time</th><th>Signal</th><th>Price</th><th>Since signal</th><th>Reason</th></tr></thead><tbody id="sigLog"></tbody></table>
+        <table class="w-full text-sm"><thead><tr><th>Thời gian</th><th>Tín hiệu</th><th>Giá</th><th>Từ lúc có tín hiệu</th><th>Lý do</th></tr></thead><tbody id="sigLog"></tbody></table>
       </div>
     </div>
   </main>
@@ -159,15 +301,15 @@
     <div class="card">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="font-semibold">Market scanner</h2>
-          <p class="text-xs text-slate-400">Scores every coin on the selected timeframe and ranks them from strongest buy to strongest sell.</p>
+          <h2 class="font-semibold">Quét thị trường</h2>
+          <p class="text-xs text-slate-400">Chấm điểm toàn bộ các đồng coin trên khung thời gian đã chọn và xếp hạng từ tín hiệu mua mạnh nhất đến bán mạnh nhất.</p>
         </div>
-        <button id="scanBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2 rounded-lg">🛰️ Scan market</button>
+        <button id="scanBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2 rounded-lg">🛰️ Quét thị trường</button>
       </div>
       <div class="overflow-x-auto mt-4">
         <table class="w-full text-sm">
-          <thead><tr><th>Coin</th><th>Price</th><th>Change (period)</th><th>RSI</th><th>Trend</th><th>MACD</th><th>Score</th><th>Signal</th><th></th></tr></thead>
-          <tbody id="scanBody"><tr><td colspan="9" class="text-slate-500 py-6 text-center">Click “Scan market” to start.</td></tr></tbody>
+          <thead><tr><th>Coin</th><th>Giá</th><th>Biến động (kỳ)</th><th>RSI</th><th>Xu hướng</th><th>MACD</th><th title="Tỷ lệ tài khoản đang long trên Binance futures">Long % (TK)</th><th>Điểm</th><th>Tín hiệu</th><th></th></tr></thead>
+          <tbody id="scanBody"><tr><td colspan="10" class="text-slate-500 py-6 text-center">Bấm “Quét thị trường” để bắt đầu.</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -176,42 +318,58 @@
   <!-- GUIDE TAB -->
   <section id="tab-guide" class="hidden grid md:grid-cols-2 gap-5 text-sm text-slate-300">
     <div class="card space-y-2">
-      <h3 class="font-semibold text-white">How to use</h3>
+      <h3 class="font-semibold text-white">Cách sử dụng</h3>
       <ol class="list-decimal ml-5 space-y-1">
-        <li>Pick a coin (or type any Binance USDT symbol), timeframe and strategy.</li>
-        <li>Click <b>Analyze</b>. Buy ▲ / Sell ▼ markers appear on the chart.</li>
-        <li>Read the <b>Recommendation</b> and the <b>Why?</b> breakdown for current conditions.</li>
-        <li>Check the <b>Backtest</b> – a strategy that lost money historically on this coin/timeframe deserves caution.</li>
-        <li>Use the <b>Trade plan</b> levels (ATR-based stop & targets, support/resistance) to manage risk.</li>
-        <li>Use the <b>Market scanner</b> to find the coins with the strongest setups right now.</li>
+        <li>Chọn đồng coin (hoặc gõ bất kỳ mã USDT nào trên Binance, kể cả mã chỉ có trên Futures), khung thời gian và chiến lược.</li>
+        <li>Bấm <b>Phân tích</b>. Dấu Mua ▲ / Bán ▼ sẽ hiện trên biểu đồ.</li>
+        <li>Đọc phần <b>Khuyến nghị</b> và <b>Vì sao?</b> để hiểu tình trạng hiện tại.</li>
+        <li>Xem <b>Backtest</b> – chiến lược từng thua lỗ trên đồng coin/khung thời gian này thì cần hết sức thận trọng.</li>
+        <li>Dùng các mức trong <b>Kế hoạch giao dịch</b> (cắt lỗ &amp; mục tiêu theo ATR, hỗ trợ/kháng cự) để quản trị rủi ro.</li>
+        <li>Xem <b>Backtest riêng 5 tín hiệu gần nhất</b> để biết từng tín hiệu thực tế đã diễn ra ra sao — chỉ số “Tốt nhất / tệ nhất” cho biết vấn đề nằm ở điểm vào hay điểm thoát.</li>
+        <li>Dùng <b>Quét thị trường</b> để tìm đồng coin có thiết lập mạnh nhất ngay lúc này.</li>
       </ol>
     </div>
     <div class="card space-y-2">
-      <h3 class="font-semibold text-white">Strategies</h3>
-      <p><b>⭐ Confluence score</b> – combines trend (price vs slow EMA), EMA alignment, MACD momentum, RSI and Bollinger position into a score from −100 to +100. Buy when it rises above +threshold, sell when it falls below −threshold.</p>
-      <p><b>EMA crossover</b> – buy when the fast EMA crosses above the slow EMA (golden cross), sell on the opposite. Best in trending markets.</p>
-      <p><b>MACD crossover</b> – buy when MACD crosses above its signal line, sell when it crosses below. Captures momentum shifts.</p>
-      <p><b>RSI reversal</b> – buy when RSI climbs back above the oversold level, sell when it drops back below overbought. Best in ranging markets.</p>
-      <p><b>Bollinger bounce</b> – buy when price re-enters the band from below, sell when it re-enters from above.</p>
+      <h3 class="font-semibold text-white">Các chiến lược</h3>
+      <p><b>⭐ Điểm hợp lưu</b> – kết hợp xu hướng (giá so với EMA chậm), tương quan EMA, động lượng MACD, RSI và vị trí trong dải Bollinger thành một điểm số từ −100 đến +100. Mua khi điểm vượt lên trên +ngưỡng, bán khi rơi xuống dưới −ngưỡng.</p>
+      <p><b>Giao cắt EMA</b> – mua khi EMA nhanh cắt lên trên EMA chậm (golden cross), bán khi ngược lại. Hiệu quả nhất trong thị trường có xu hướng rõ.</p>
+      <p><b>Giao cắt MACD</b> – mua khi MACD cắt lên trên đường tín hiệu, bán khi cắt xuống. Bắt các thay đổi về động lượng.</p>
+      <p><b>Đảo chiều RSI</b> – mua khi RSI thoát khỏi vùng quá bán, bán khi RSI rơi khỏi vùng quá mua. Hiệu quả nhất trong thị trường đi ngang.</p>
+      <p><b>CVD – lực mua/bán chủ động</b> – đo phần khối lượng do lệnh thị trường mua so với bán trong N nến. Mua khi lực mua chủ động vượt ngưỡng hoặc có phân kỳ tăng (giá thủng đáy nhưng CVD giữ được), bán khi ngược lại. Có dữ liệu nhiều năm nên backtest được. <span class="text-amber-400/90">Kết quả 3 năm (BTC, ETH, SOL, BNB × 4h, 1d): LN trung bình −15,3%, chỉ 2/8 tổ hợp có lãi (SOL 4h +242% là trường hợp ngoại lệ). Đưa vào Điểm hợp lưu cũng làm kết quả kém đi: TB +61,7% khi trọng số 0, +55,0% khi 10, +52,2% khi 20. Vì vậy mặc định trọng số là 0 và CVD chỉ hiện trong phần "Vì sao?" để tham khảo.</span></p>
+      <p><b>Funding cực đoan</b> – chiến lược ngược đám đông dựa trên funding thật của Binance: bán khi tổng funding 24h vượt ngưỡng cao (phe Long dùng đòn bẩy quá dày), mua khi funding rơi xuống ngưỡng thấp (phe Short đông). Chỉ dùng được với coin có hợp đồng futures. <span class="text-amber-400/90">Kết quả 3 năm: âm ở cả 8/8 tổ hợp (TB −46,1%). Hãy coi funding cao là lời cảnh báo, không phải tín hiệu vào lệnh.</span></p>
+      <p><b>📊 Vùng lệnh &amp; Long/Short</b> – gom lệnh chờ trong sổ lệnh Binance thành từng vùng giá để thấy tường mua (hỗ trợ) và tường bán (kháng cự), kèm tỷ lệ long/short của tài khoản, top trader và lệnh chủ động. Card này còn có Open Interest đọc cùng giá (giá và OI cùng tăng là xu hướng khoẻ, giá tăng mà OI giảm là Short đóng lệnh), funding hiện tại, luồng thanh lý trực tiếp và đường tường lệnh trên biểu đồ giá. Đây là ảnh chụp tức thời, không có lịch sử đủ dài nên không tính vào điểm hay backtest; khi hơn 70% tài khoản cùng long (hoặc short), hãy đề phòng cú quét ngược chiều. Mỗi lần phân tích, app lưu một mẫu vào nhật ký trên trình duyệt và tự chấm xem các chỉ số này có báo trước được giá sau 4 nến hay không.</p>
+      <p><b>Bật dải Bollinger</b> – mua khi giá quay trở lại vào trong dải từ phía dưới, bán khi quay vào từ phía trên.</p>
     </div>
     <div class="card space-y-2">
-      <h3 class="font-semibold text-white">Reading the score</h3>
+      <h3 class="font-semibold text-white">📊 Kết quả kiểm chứng trên 3 năm</h3>
+      <p class="text-xs text-slate-400">Backtest 4 đồng (BTC, ETH, SOL, BNB) × 2 khung (1d, 4h) × 5 chiến lược, dữ liệu thật từ Binance, phí 0,1%/chiều.</p>
+      <table class="w-full text-xs"><tbody>
+        <tr><td class="text-slate-400 py-1">Trước cải tiến</td><td class="text-right">LN trung bình <b class="text-amber-400">+8,5%</b> · 16/40 tổ hợp có lãi · sụt giảm TB 47,6%</td></tr>
+        <tr><td class="text-slate-400 py-1">Sau cải tiến</td><td class="text-right">LN trung bình <b class="text-emerald-400">+20,2%</b> · 23/40 tổ hợp có lãi · sụt giảm TB 40,0%</td></tr>
+      </tbody></table>
+      <p class="text-xs text-amber-400/90">Các số liệu trong card này đo trước khi sửa lỗi engine ngày 27/11/2026 (lệnh bị cắt lỗ ngay trong nến vào lệnh không được đóng, nên bị giữ tới khi cháy tài khoản). Chạy lại sau khi sửa, với phí 0,05% + trượt 0,02%, Long + Short, cắt lỗ 3×ATR: 5 chiến lược gốc đạt LN trung bình <b>+11,9%</b>, 16/40 tổ hợp có lãi, sụt giảm TB 57,1%. Điểm hợp lưu vẫn hợp với 1d hơn: TB <b>+102,7%</b> trên 1d so với +20,8% trên 4h.</p>
+      <p class="pt-1"><b>Khung 1d hợp với chiến lược Điểm hợp lưu hơn hẳn 4h:</b> trung bình <b class="text-emerald-400">+57,7%</b> trên 1d so với +37,0% trên 4h, với chỉ 8–15 lệnh trong 3 năm thay vì 55–62 lệnh.</p>
+      <p><b>Ít lệnh hơn = tốt hơn.</b> Đây là tương quan mạnh nhất trong toàn bộ dữ liệu. BNB 1d score chỉ <b>8 lệnh</b> trong 3 năm → <b class="text-emerald-400">+175%</b>. Ngược lại MACD trên 4h tạo 250–300 lệnh và âm ở mọi tổ hợp — riêng tiền phí đã ăn gần 40% vốn.</p>
+      <p class="text-amber-400/90"><b>Giới hạn cần biết:</b> trên BTC (mua giữ +75,8%) và BNB (+142%), <b>không chiến lược nào thắng được việc chỉ mua và giữ</b>. Chỉ 10/40 tổ hợp vượt mua-giữ, hầu hết rơi vào SOL và ETH — nơi mua-giữ kém hoặc âm. Hãy coi công cụ này là để chọn thời điểm vào lệnh và quản trị rủi ro, không phải để đánh bại việc nắm giữ dài hạn.</p>
+    </div>
+    <div class="card space-y-2">
+      <h3 class="font-semibold text-white">Cách đọc điểm số</h3>
       <table class="w-full"><tbody>
-        <tr><td class="text-emerald-400 font-semibold">≥ +60</td><td>Strong buy – most indicators agree</td></tr>
-        <tr><td class="text-emerald-300">+25 to +59</td><td>Buy / bullish bias</td></tr>
-        <tr><td class="text-slate-300">−24 to +24</td><td>Neutral – wait for confirmation</td></tr>
-        <tr><td class="text-rose-300">−59 to −25</td><td>Sell / bearish bias</td></tr>
-        <tr><td class="text-rose-400 font-semibold">≤ −60</td><td>Strong sell</td></tr>
+        <tr><td class="text-emerald-400 font-semibold">≥ +60</td><td>Mua mạnh – đa số chỉ báo đồng thuận</td></tr>
+        <tr><td class="text-emerald-300">+25 đến +59</td><td>Mua / thiên hướng tăng</td></tr>
+        <tr><td class="text-slate-300">−24 đến +24</td><td>Trung lập – chờ tín hiệu xác nhận</td></tr>
+        <tr><td class="text-rose-300">−59 đến −25</td><td>Bán / thiên hướng giảm</td></tr>
+        <tr><td class="text-rose-400 font-semibold">≤ −60</td><td>Bán mạnh</td></tr>
       </tbody></table>
     </div>
     <div class="card space-y-2 border-amber-700/50">
-      <h3 class="font-semibold text-amber-400">⚠️ Risk disclaimer</h3>
-      <p>This tool is for education and research only and is <b>not financial advice</b>. Technical signals are probabilistic, lag price and fail often – especially in news-driven crypto markets. Past backtest results do not guarantee future returns. Always size positions so a stop-loss hit costs only a small % of your capital, and do your own research.</p>
-      <p class="text-xs text-slate-500">Data: Binance public market-data API. If the API is unreachable from your network, the app falls back to clearly-labelled simulated demo data.</p>
+      <h3 class="font-semibold text-amber-400">⚠️ Cảnh báo rủi ro</h3>
+      <p>Công cụ này chỉ phục vụ mục đích học tập và nghiên cứu, <b>không phải lời khuyên đầu tư</b>. Tín hiệu kỹ thuật mang tính xác suất, luôn đi sau giá và sai khá thường xuyên – nhất là với thị trường crypto bị chi phối bởi tin tức. Kết quả backtest trong quá khứ không đảm bảo lợi nhuận trong tương lai. Hãy luôn tính khối lượng lệnh sao cho khi chạm cắt lỗ bạn chỉ mất một phần nhỏ vốn, và tự nghiên cứu trước khi quyết định.</p>
+      <p class="text-xs text-slate-500">Dữ liệu: API thị trường công khai của Binance. Nếu mạng của bạn không truy cập được API, ứng dụng sẽ chuyển sang dữ liệu mô phỏng và ghi nhãn rõ ràng.</p>
     </div>
   </section>
 
-  <footer class="text-center text-xs text-slate-600 pt-4">Coin Signal Lab · Educational use only · Not financial advice</footer>
+  <footer class="text-center text-xs text-slate-600 pt-4">Coin Signal Lab · Chỉ dùng cho mục đích học tập · Không phải lời khuyên đầu tư</footer>
 </div>
 
 <script>
@@ -247,22 +405,203 @@ async function fetchWithTimeout(url, ms){
   try { return await fetch(url, {signal: ctl.signal}); } finally { clearTimeout(id); }
 }
 
-async function fetchCandles(sym, interval, limit){
+const MAX_CANDLES = 20000;
+
+const SYM_KEY = 'csl_symbols_v2';
+async function loadSymbols(){
+  try {
+    const c = JSON.parse(localStorage.getItem(SYM_KEY) || 'null');
+    if (c && Date.now() - c.t < 864e5 && Array.isArray(c.spot) && Array.isArray(c.fut)){
+      const s = new Set(c.spot);
+      return {spot: c.spot, futOnly: c.fut.filter(x => !s.has(x))};
+    }
+  } catch(e){}
+  const parse = d => Array.isArray(d)
+    ? d.filter(x => x.symbol.endsWith('USDT') && +x.quoteVolume > 0 && Date.now() - x.closeTime < 36e5)
+        .sort((a,b) => b.quoteVolume - a.quoteVolume).map(x => x.symbol.slice(0,-4))
+    : null;
+  const getJson = async url => {
+    const r = await fetchWithTimeout(url, 10000);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  const spotP = (async () => {
+    for (const h of ['https://data-api.binance.vision', 'https://api.binance.com']){
+      try { return parse(await getJson(`${h}/api/v3/ticker/24hr?type=MINI`)); } catch(e){}
+    }
+    return null;
+  })();
+  const futP = Promise.all([
+    getJson('https://fapi.binance.com/fapi/v1/ticker/24hr'),
+    fetchWithTimeout('https://fapi.binance.com/fapi/v1/exchangeInfo', 15000)
+      .then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([t, info]) => {
+    const list = parse(t);
+    if (!list || !info || !Array.isArray(info.symbols)) return list;
+    const ok = new Set(info.symbols.filter(s => s.contractType === 'PERPETUAL' && s.underlyingType === 'COIN' && s.status === 'TRADING').map(s => s.symbol.slice(0,-4)));
+    return list.filter(x => ok.has(x));
+  });
+  const [a, b] = await Promise.allSettled([spotP, futP]);
+  const spot = a.status === 'fulfilled' ? a.value : null;
+  const fut = b.status === 'fulfilled' ? b.value : null;
+  if (!spot && !fut) return null;
+  try { localStorage.setItem(SYM_KEY, JSON.stringify({t: Date.now(), spot: spot || [], fut: fut || []})); } catch(e){}
+  const s = new Set(spot || []);
+  return {spot: spot || [], futOnly: (fut || []).filter(x => !s.has(x))};
+}
+
+function fillCoinSelect(list){
+  const sel = $('coin'), prev = sel.value;
+  if (!list){
+    sel.innerHTML = COINS.map(c=>`<option value="${c}">${c} / USDT</option>`).join('');
+  } else {
+    const all = new Set([...list.spot, ...list.futOnly]);
+    const spot = [...COINS.filter(c => !all.has(c)), ...list.spot];
+    const opt = (c, sfx='') => `<option value="${c}">${c} / USDT${sfx}</option>`;
+    sel.innerHTML = `<optgroup label="Spot (+Futures)">${spot.map(c=>opt(c)).join('')}</optgroup>` +
+      (list.futOnly.length ? `<optgroup label="Chỉ Futures">${list.futOnly.map(c=>opt(c,' · Futures')).join('')}</optgroup>` : '');
+    $('symList').innerHTML = [...spot, ...list.futOnly].map(c=>`<option value="${c}">`).join('');
+  }
+  sel.value = [...sel.options].some(o => o.value === prev) ? prev : 'BTC';
+}
+
+async function fetchCandles(sym, interval, limit, onProgress){
   const pair = sym.endsWith('USDT') ? sym : sym + 'USDT';
   const hosts = ['https://data-api.binance.vision', 'https://api.binance.com', 'https://api1.binance.com'];
+  const step = INTERVAL_MS[interval];
+  limit = Math.min(limit, MAX_CANDLES);
+
+  // Binance caps one klines call at 1000, so a multi-year history has to be
+  // walked forward page by page from the requested start time.
+  async function pageKlines(base){
+    const out = [];
+    let invalid = false;
+    let start = Date.now() - limit*step, guard = 0;
+    while (out.length < limit && guard++ < Math.ceil(MAX_CANDLES/1000)+2){
+      const need = Math.min(1000, limit - out.length);
+      const r = await fetchWithTimeout(
+        `${base}?symbol=${pair}&interval=${interval}&limit=${need}&startTime=${start}`, 15000);
+      if (r.status === 400){ invalid = true; break; }
+      if (!r.ok) break;
+      const d = await r.json();
+      if (!Array.isArray(d) || !d.length) break;
+      for (const k of d){
+        // Pages can overlap at the boundary; keep the series strictly increasing.
+        if (out.length && k[0] <= out[out.length-1].t) continue;
+        out.push({t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5], tb:+k[9]});
+      }
+      if (onProgress) onProgress(out.length, limit);
+      if (d.length < need) break;
+      start = d[d.length-1][0] + step;
+      if (start > Date.now()) break;
+    }
+    return {out, invalid};
+  }
+
   let invalid = false;
   for (const h of hosts){
     try {
-      const r = await fetchWithTimeout(`${h}/api/v3/klines?symbol=${pair}&interval=${interval}&limit=${limit}`, 8000);
-      if (r.status === 400){ invalid = true; break; }
-      if (!r.ok) continue;
-      const d = await r.json();
-      if (!Array.isArray(d) || !d.length) continue;
-      return {source: 'Binance · live', live: true, candles: d.map(k => ({t:k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5]}))};
+      const r = await pageKlines(`${h}/api/v3/klines`);
+      if (r.invalid){ invalid = true; break; }
+      if (r.out.length) return {source: 'Binance · dữ liệu thật', live: true, candles: r.out};
     } catch(e){ /* try next host */ }
   }
-  if (invalid) throw new Error(`Symbol ${pair} not found on Binance.`);
-  return {source: 'Demo data · live API unreachable', live: false, candles: demoCandles(sym, interval, limit)};
+  // Spot rejected the symbol or was unreachable: try USD-M futures (perp-only listings).
+  try {
+    const r = await pageKlines('https://fapi.binance.com/fapi/v1/klines');
+    if (r.out.length) return {source: 'Binance Futures (perp) · dữ liệu thật', live: true, futures: true, candles: r.out};
+  } catch(e){ /* futures unreachable */ }
+  if (invalid) throw new Error(`Không tìm thấy mã ${pair} trên Binance (Spot lẫn Futures).`);
+  return {source: 'Dữ liệu mô phỏng · không kết nối được API', live: false, candles: demoCandles(sym, interval, limit)};
+}
+
+// Funding lịch sử thật từ Binance USD-M futures, trả về mảng luỹ kế theo nến
+// (tỷ lệ, phía Long trả). null = không lấy được, backtest quay về ước lượng cố
+// định. fapi không phục vụ trên data-api.binance.vision nên chỉ có một host.
+async function fetchFunding(sym, candles){
+  const pair = sym.endsWith('USDT') ? sym : sym + 'USDT';
+  const t1 = candles[candles.length-1].t;
+  const rows = [];
+  try {
+    let start = candles[0].t, guard = 0;
+    while (guard++ < 30){
+      const r = await fetchWithTimeout(
+        `https://fapi.binance.com/fapi/v1/fundingRate?symbol=${pair}&startTime=${start}&limit=1000`, 15000);
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!Array.isArray(d) || !d.length) break;
+      for (const x of d){
+        if (rows.length && x.fundingTime <= rows[rows.length-1].t) continue;
+        rows.push({t:x.fundingTime, r:+x.fundingRate});
+      }
+      if (d.length < 1000) break;
+      start = d[d.length-1].fundingTime + 1;
+      if (start > t1) break;
+    }
+  } catch(e){ return null; }
+  if (rows.length < 2) return null;
+  const cum = new Array(candles.length);
+  let acc = 0, j = 0;
+  for (let i = 0; i < candles.length; i++){
+    while (j < rows.length && rows[j].t <= candles[i].t){ acc += rows[j].r; j++; }
+    cum[i] = acc;
+  }
+  return cum;
+}
+
+// Sổ lệnh spot 5000 mức phủ rộng hơn nhiều so với futures 1000 mức
+// (BTC futures chỉ phủ khoảng ±0,25%), nên spot đi trước, futures là dự phòng.
+async function fetchOrderBook(pair){
+  const srcs=[['Spot', `https://api.binance.com/api/v3/depth?symbol=${pair}&limit=5000`],
+              ['Futures', `https://fapi.binance.com/fapi/v1/depth?symbol=${pair}&limit=1000`]];
+  for(const [market,url] of srcs){
+    try{
+      const r=await fetchWithTimeout(url, 10000);
+      if(!r.ok) continue;
+      const d=await r.json();
+      if(d.bids?.length && d.asks?.length)
+        return {market, bids:d.bids.map(x=>[+x[0],+x[1]]), asks:d.asks.map(x=>[+x[0],+x[1]])};
+    }catch(e){ /* thử nguồn tiếp theo */ }
+  }
+  return null;
+}
+
+const LS_PERIODS=new Set(['5m','15m','30m','1h','2h','4h','6h','12h','1d']);
+// Binance chỉ giữ 30 ngày dữ liệu long/short nên không dùng được cho backtest.
+async function fetchLongShort(pair, interval){
+  const period=LS_PERIODS.has(interval)?interval:'1h';
+  const get=async(path,map)=>{
+    try{
+      const r=await fetchWithTimeout(`https://fapi.binance.com/futures/data/${path}?symbol=${pair}&period=${period}&limit=48`, 10000);
+      if(!r.ok) return null;
+      const d=await r.json();
+      return Array.isArray(d) && d.length ? d.map(map) : null;
+    }catch(e){ return null; }
+  };
+  const acc=x=>({t:+x.timestamp, ratio:+x.longShortRatio, long:+x.longAccount});
+  const prem=async()=>{
+    try{
+      const r=await fetchWithTimeout(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${pair}`, 10000);
+      if(!r.ok) return null;
+      const d=await r.json();
+      return d.lastFundingRate!=null ? {rate:+d.lastFundingRate, next:+d.nextFundingTime} : null;
+    }catch(e){ return null; }
+  };
+  const [acct, top, taker, oi, fund]=await Promise.all([
+    get('globalLongShortAccountRatio', acc),
+    get('topLongShortPositionRatio', acc),
+    get('takerlongshortRatio', x=>({t:+x.timestamp, ratio:+x.buySellRatio})),
+    get('openInterestHist', x=>({t:+x.timestamp, v:+x.sumOpenInterestValue})),
+    prem()
+  ]);
+  return {period, acct, top, taker, oi, fund};
+}
+
+// "3y" style values become a candle count once the timeframe is known.
+function candleCount(sel, interval){
+  const m = /^([\d.]+)y$/.exec(sel);
+  if (!m) return +sel;
+  return Math.min(MAX_CANDLES, Math.ceil(parseFloat(m[1])*365*24*3600*1000 / INTERVAL_MS[interval]));
 }
 
 function demoCandles(sym, interval, n){
@@ -278,7 +617,8 @@ function demoCandles(sym, interval, n){
     const o = p; const c = o * Math.exp(drift + vol*gauss());
     const h = Math.max(o,c) * (1 + Math.abs(gauss())*vol*0.4);
     const l = Math.min(o,c) * (1 - Math.abs(gauss())*vol*0.4);
-    out.push({t:start+i*step, o, h, l, c, v: 1000*(1+rnd())});
+    const v=1000*(1+rnd());
+    out.push({t:start+i*step, o, h, l, c, v, tb: v*Math.min(0.9, Math.max(0.1, 0.5 + (c/o-1)/vol*0.08 + (rnd()-0.5)*0.1))});
     p = c;
   }
   return out;
@@ -296,8 +636,10 @@ function ema(a,p){
 function rsi(c,p=14){
   const o=Array(c.length).fill(null); if(c.length<=p) return o;
   let g=0,l=0; for(let i=1;i<=p;i++){ const d=c[i]-c[i-1]; if(d>=0) g+=d; else l-=d; }
-  g/=p; l/=p; o[p] = l===0 ? 100 : 100-100/(1+g/l);
-  for(let i=p+1;i<c.length;i++){ const d=c[i]-c[i-1]; g=(g*(p-1)+Math.max(d,0))/p; l=(l*(p-1)+Math.max(-d,0))/p; o[i] = l===0 ? 100 : 100-100/(1+g/l); }
+  // A flat series has no losses AND no gains — that is neutral, not overbought.
+  const v=(g,l)=> (g===0&&l===0) ? 50 : l===0 ? 100 : 100-100/(1+g/l);
+  g/=p; l/=p; o[p]=v(g,l);
+  for(let i=p+1;i<c.length;i++){ const d=c[i]-c[i-1]; g=(g*(p-1)+Math.max(d,0))/p; l=(l*(p-1)+Math.max(-d,0))/p; o[i]=v(g,l); }
   return o;
 }
 function macd(c,f=12,s=26,sig=9){
@@ -316,6 +658,47 @@ function boll(c,p=20,k=2){
   }
   return {mid, up, lo};
 }
+// Wilder ADX. Measures how TRENDING the market is, regardless of direction —
+// the input a regime filter needs to decide whether trend-following or
+// mean-reversion is the right tool right now.
+function adx(C,p=14){
+  const n=C.length, out={adx:Array(n).fill(null), pdi:Array(n).fill(null), mdi:Array(n).fill(null)};
+  if(n<2) return out;
+  const tr=[0], pdm=[0], mdm=[0];
+  for(let i=1;i<n;i++){
+    const up=C[i].h-C[i-1].h, dn=C[i-1].l-C[i].l;
+    tr.push(Math.max(C[i].h-C[i].l, Math.abs(C[i].h-C[i-1].c), Math.abs(C[i].l-C[i-1].c)));
+    pdm.push(up>dn && up>0 ? up : 0);
+    mdm.push(dn>up && dn>0 ? dn : 0);
+  }
+  const dx=Array(n).fill(null);
+  let str=0, sp=0, sm=0;
+  for(let i=1;i<n;i++){
+    if(i<=p){ str+=tr[i]; sp+=pdm[i]; sm+=mdm[i]; if(i<p) continue; }
+    else { str=str-str/p+tr[i]; sp=sp-sp/p+pdm[i]; sm=sm-sm/p+mdm[i]; }
+    const pdi=str>0?100*sp/str:0, mdi=str>0?100*sm/str:0;
+    out.pdi[i]=pdi; out.mdi[i]=mdi;
+    dx[i]=(pdi+mdi)>0 ? 100*Math.abs(pdi-mdi)/(pdi+mdi) : 0;
+  }
+  let s=0, cnt=0, prev=null;
+  for(let i=p;i<n;i++){
+    if(dx[i]==null) continue;
+    if(prev===null){ s+=dx[i]; if(++cnt===p){ prev=s/p; out.adx[i]=prev; } }
+    else { prev=(prev*(p-1)+dx[i])/p; out.adx[i]=prev; }
+  }
+  return out;
+}
+
+// On-Balance Volume. The candles already carry volume; nothing used it before.
+function obv(C){
+  const o=Array(C.length).fill(null); let v=0;
+  for(let i=0;i<C.length;i++){
+    if(i>0) v += C[i].c>C[i-1].c ? C[i].v : C[i].c<C[i-1].c ? -C[i].v : 0;
+    o[i]=v;
+  }
+  return o;
+}
+
 function atr(C,p=14){
   const tr=C.map((x,i)=> i===0 ? x.h-x.l : Math.max(x.h-x.l, Math.abs(x.h-C[i-1].c), Math.abs(x.l-C[i-1].c)));
   const o=Array(C.length).fill(null); let s=0;
@@ -324,49 +707,114 @@ function atr(C,p=14){
 }
 
 /* ============================== SCORING ============================== */
+// Delta mỗi nến = mua chủ động − bán chủ động = 2·tb − v (theo khối lượng coin).
+// dz là áp lực ròng trong p nến, chuẩn hoá về [−1, 1] để so được giữa các coin.
+// div: +1 khi giá tạo đáy p nến mới nhưng CVD thì không (phân kỳ tăng), −1 ngược lại.
+function cvd(C,p=20){
+  const n=C.length, cum=Array(n).fill(null), dz=Array(n).fill(null), div=Array(n).fill(0);
+  if(!n || !Number.isFinite(C[0].tb)) return {cum, dz, div};
+  let acc=0, sd=0, sv=0;
+  const d=C.map(x=>2*x.tb-x.v);
+  for(let i=0;i<n;i++){
+    acc+=d[i]; cum[i]=acc; sd+=d[i]; sv+=C[i].v;
+    if(i>=p){ sd-=d[i-p]; sv-=C[i-p].v; }
+    if(i>=p-1) dz[i]=sv>0?sd/sv:0;
+    if(i>=p){
+      let hi=-Infinity, lo=Infinity, cHi=-Infinity, cLo=Infinity;
+      for(let j=i-p;j<i;j++){ hi=Math.max(hi,C[j].c); lo=Math.min(lo,C[j].c); cHi=Math.max(cHi,cum[j]); cLo=Math.min(cLo,cum[j]); }
+      if(C[i].c>hi && cum[i]<cHi) div[i]=-1;
+      else if(C[i].c<lo && cum[i]>cLo) div[i]=1;
+    }
+  }
+  return {cum, dz, div};
+}
+
+// Tổng funding đã trả trong 24h gần nhất tính tới nến i (tỷ lệ, dương = Long trả).
+// Đọc từ mảng luỹ kế nên chạy được cả khi walk-forward cắt và dời gốc mảng.
+function funding24h(C, fundCum){
+  if(!fundCum || C.length<2) return null;
+  const k=Math.max(1, Math.round(864e5/(C[1].t-C[0].t)));
+  return C.map((_,i)=>i>=k ? fundCum[i]-fundCum[i-k] : null);
+}
+
+// Gom sổ lệnh thành các vùng giá đều nhau quanh giá giữa, tính theo giá trị USDT.
+function orderZones(bids, asks, rangePct, stepPct){
+  const mid=(bids[0][0]+asks[0][0])/2, nb=Math.max(1,Math.round(rangePct/stepPct)), w=mid*stepPct/100;
+  const zones=[];
+  for(let k=-nb;k<nb;k++) zones.push({lo:mid+k*w, hi:mid+(k+1)*w, bid:0, ask:0});
+  const put=(rows,side)=>{ for(const [p,q] of rows){ const k=Math.floor((p-mid)/w)+nb; if(k>=0 && k<zones.length) zones[k][side]+=p*q; } };
+  put(bids,'bid'); put(asks,'ask');
+  const bidLow=bids[bids.length-1][0], askHigh=asks[asks.length-1][0];
+  const covLo=(1-bidLow/mid)*100, covHi=(askHigh/mid-1)*100;
+  // Vùng nằm ngoài phần sổ lệnh API trả về không phải là "không có lệnh", chỉ là không biết.
+  zones.forEach(z=>{ z.known = z.hi>mid ? z.hi<=askHigh : z.lo>=bidLow; });
+  // Hai vùng sát giá luôn dày nhất nên không tính là tường; so với trung vị để một vùng lớn không kéo mốc lên.
+  const known=zones.filter((z,k)=>z.known && z.bid+z.ask>0 && k!==nb-1 && k!==nb);
+  const tot=known.map(z=>z.bid+z.ask).sort((a,b)=>a-b);
+  const med=tot.length?tot[Math.floor(tot.length/2)]:0;
+  const walls=known.filter(z=>z.bid+z.ask>=2.5*med).map(z=>({...z, side:z.bid>=z.ask?'bid':'ask', dist:((z.lo+z.hi)/2/mid-1)*100}));
+  const imbPct=Math.max(0, Math.min(1, covLo, covHi));
+  let b=0, a=0;
+  for(const [p,q] of bids) if(p>=mid*(1-imbPct/100)) b+=p*q;
+  for(const [p,q] of asks) if(p<=mid*(1+imbPct/100)) a+=p*q;
+  return {mid, zones, walls, covLo, covHi, imbPct, imb:b+a>0?(b-a)/(b+a):0, bidSum:b, askSum:a};
+}
+
 function scoreAt(i,C,I,P){
   const c=C[i].c; let s=0; const R=[];
   const add=(w,t)=>{ s+=w; R.push({w,t}); };
   const es=I.emaS[i], ef=I.emaF[i];
-  if(es!=null) add(c>es?20:-20, c>es ? `Price is above EMA ${P.slow} → primary trend is UP` : `Price is below EMA ${P.slow} → primary trend is DOWN`);
-  if(ef!=null && es!=null) add(ef>es?15:-15, ef>es ? `EMA ${P.fast} is above EMA ${P.slow} (bullish alignment)` : `EMA ${P.fast} is below EMA ${P.slow} (bearish alignment)`);
+  if(es!=null) add(c>es?20:-20, c>es ? `Giá nằm trên EMA ${P.slow} → xu hướng chính là TĂNG` : `Giá nằm dưới EMA ${P.slow} → xu hướng chính là GIẢM`);
+  if(ef!=null && es!=null) add(ef>es?15:-15, ef>es ? `EMA ${P.fast} nằm trên EMA ${P.slow} (sắp xếp tăng giá)` : `EMA ${P.fast} nằm dưới EMA ${P.slow} (sắp xếp giảm giá)`);
   const h=I.macd.h[i], hp=I.macd.h[i-1];
   if(h!=null){
-    add(h>0?15:-15, h>0 ? 'MACD is above its signal line (bullish momentum)' : 'MACD is below its signal line (bearish momentum)');
-    if(hp!=null) add(h>hp?10:-10, h>hp ? 'MACD histogram rising (momentum improving)' : 'MACD histogram falling (momentum fading)');
+    add(h>0?15:-15, h>0 ? 'MACD nằm trên đường tín hiệu (động lượng tăng)' : 'MACD nằm dưới đường tín hiệu (động lượng giảm)');
+    if(hp!=null) add(h>hp?10:-10, h>hp ? 'Histogram MACD đang mở rộng (động lượng cải thiện)' : 'Histogram MACD đang thu hẹp (động lượng suy yếu)');
   }
   const r=I.rsi[i];
   if(r!=null){
-    if(r<=P.os) add(20, `RSI ${r.toFixed(1)} is oversold (≤ ${P.os}) → bounce potential`);
-    else if(r>=P.ob) add(-20, `RSI ${r.toFixed(1)} is overbought (≥ ${P.ob}) → pullback risk`);
-    else if(r>=50) add(5, `RSI ${r.toFixed(1)} is above 50 (buyers in control)`);
-    else add(-5, `RSI ${r.toFixed(1)} is below 50 (sellers in control)`);
+    if(r<=P.os) add(20, `RSI ${r.toFixed(1)} ở vùng quá bán (≤ ${P.os}) → có khả năng bật lên`);
+    else if(r>=P.ob) add(-20, `RSI ${r.toFixed(1)} ở vùng quá mua (≥ ${P.ob}) → rủi ro điều chỉnh`);
+    else if(r>=50) add(5, `RSI ${r.toFixed(1)} trên mức 50 (bên mua đang kiểm soát)`);
+    else add(-5, `RSI ${r.toFixed(1)} dưới mức 50 (bên bán đang kiểm soát)`);
   }
   const up=I.bb.up[i], lo=I.bb.lo[i];
   if(up!=null && up>lo){
     const pb=(c-lo)/(up-lo);
-    if(pb<=0.05) add(20, `Price at/below lower Bollinger Band (%B ${pb.toFixed(2)}) → stretched to the downside`);
-    else if(pb<=0.2) add(10, `Price near lower Bollinger Band (%B ${pb.toFixed(2)})`);
-    else if(pb>=0.95) add(-20, `Price at/above upper Bollinger Band (%B ${pb.toFixed(2)}) → stretched to the upside`);
-    else if(pb>=0.8) add(-10, `Price near upper Bollinger Band (%B ${pb.toFixed(2)})`);
-    else R.push({w:0, t:`Price is mid-range inside the Bollinger Bands (%B ${pb.toFixed(2)})`});
+    if(pb<=0.05) add(20, `Giá chạm/dưới dải Bollinger dưới (%B ${pb.toFixed(2)}) → đã giãn quá mức về phía giảm`);
+    else if(pb<=0.2) add(10, `Giá gần dải Bollinger dưới (%B ${pb.toFixed(2)})`);
+    else if(pb>=0.95) add(-20, `Giá chạm/trên dải Bollinger trên (%B ${pb.toFixed(2)}) → đã giãn quá mức về phía tăng`);
+    else if(pb>=0.8) add(-10, `Giá gần dải Bollinger trên (%B ${pb.toFixed(2)})`);
+    else R.push({w:0, t:`Giá nằm giữa dải Bollinger (%B ${pb.toFixed(2)})`});
+  }
+  const dz=I.cvd?.dz[i], dv=I.cvd?.div[i];
+  if(dz!=null){
+    const pct=(dz*100).toFixed(1), W=P.cvdW||0;
+    let w=0, t;
+    if(dv===1){ w=W; t=`Phân kỳ CVD tăng: giá tạo đáy ${P.cvdP} nến mới nhưng lực bán chủ động không theo → phe bán đang cạn`; }
+    else if(dv===-1){ w=-W; t=`Phân kỳ CVD giảm: giá tạo đỉnh ${P.cvdP} nến mới nhưng lực mua chủ động không theo → phe mua đang yếu`; }
+    else if(dz>=P.cvdTh){ w=W; t=`CVD ${P.cvdP} nến: mua chủ động lấn át (+${pct}% khối lượng) → lực mua thật đang vào`; }
+    else if(dz<=-P.cvdTh){ w=-W; t=`CVD ${P.cvdP} nến: bán chủ động lấn át (${pct}% khối lượng) → lực bán thật đang ra`; }
+    else t=`CVD ${P.cvdP} nến gần cân bằng (${dz>0?'+':''}${pct}%), chưa phe nào chủ động áp đảo`;
+    if(w) add(w, t); else R.push({w:0, t: t + (W?'':' · chưa tính vào điểm (trọng số CVD = 0)')});
   }
   return {s: Math.max(-100, Math.min(100, Math.round(s))), reasons: R};
 }
 
 function compute(C,P){
   const c=C.map(x=>x.c);
-  const I={emaF:ema(c,P.fast), emaS:ema(c,P.slow), rsi:rsi(c,P.rsiP), macd:macd(c), bb:boll(c), atr:atr(C)};
-  I.score=C.map((_,i)=> [I.emaS[i], I.rsi[i], I.macd.sg[i], I.macd.h[i-1], I.bb.up[i]].some(v=>v==null) ? null : scoreAt(i,C,I,P).s);
+  const I={emaF:ema(c,P.fast), emaS:ema(c,P.slow), rsi:rsi(c,P.rsiP), macd:macd(c), bb:boll(c), atr:atr(C),
+           adx:adx(C), obv:obv(C), volSma:sma(C.map(x=>x.v),20), cvd:cvd(C,P.cvdP)};
+  I.score=C.map((_,i)=> [I.emaS[i], I.rsi[i], I.macd.sg[i], I.macd.h[i-1], I.bb.up[i], P.cvdW>0?I.cvd.dz[i]:0].some(v=>v==null) ? null : scoreAt(i,C,I,P).s);
   return I;
 }
 
 function recLabel(s){
-  if(s>=60) return {t:'STRONG BUY', c:'text-emerald-400'};
-  if(s>=25) return {t:'BUY', c:'text-emerald-300'};
-  if(s>-25) return {t:'NEUTRAL / HOLD', c:'text-slate-200'};
-  if(s>-60) return {t:'SELL', c:'text-rose-300'};
-  return {t:'STRONG SELL', c:'text-rose-400'};
+  if(s>=60) return {t:'MUA MẠNH', c:'text-emerald-400'};
+  if(s>=25) return {t:'MUA', c:'text-emerald-300'};
+  if(s>-25) return {t:'TRUNG LẬP / GIỮ', c:'text-slate-200'};
+  if(s>-60) return {t:'BÁN', c:'text-rose-300'};
+  return {t:'BÁN MẠNH', c:'text-rose-400'};
 }
 
 /* ============================== SIGNALS ============================== */
@@ -382,30 +830,60 @@ function genSignals(strategy,C,I,P){
     let t=0, why='';
     if(strategy==='ema'){
       const x=cross(I.emaF,I.emaS,i);
-      if(x===1){ t=1; why=`EMA ${P.fast} crossed above EMA ${P.slow} (golden cross)`; }
-      else if(x===-1){ t=-1; why=`EMA ${P.fast} crossed below EMA ${P.slow} (death cross)`; }
+      if(x===1){ t=1; why=`EMA ${P.fast} cắt lên trên EMA ${P.slow} (golden cross)`; }
+      else if(x===-1){ t=-1; why=`EMA ${P.fast} cắt xuống dưới EMA ${P.slow} (death cross)`; }
     } else if(strategy==='macd'){
       const x=cross(I.macd.m,I.macd.sg,i);
-      if(x===1){ t=1; why=`MACD crossed above signal line${I.macd.m[i]<0?' below zero (early reversal)':''}`; }
-      else if(x===-1){ t=-1; why=`MACD crossed below signal line${I.macd.m[i]>0?' above zero (momentum top)':''}`; }
+      if(x===1){ t=1; why=`MACD cắt lên trên đường tín hiệu${I.macd.m[i]<0?', còn dưới mốc 0 (đảo chiều sớm)':''}`; }
+      else if(x===-1){ t=-1; why=`MACD cắt xuống dưới đường tín hiệu${I.macd.m[i]>0?', còn trên mốc 0 (đỉnh động lượng)':''}`; }
     } else if(strategy==='rsi'){
       const a=I.rsi[i-1], b=I.rsi[i];
       if(a!=null && b!=null){
-        if(a<P.os && b>=P.os){ t=1; why=`RSI climbed out of oversold (${a.toFixed(1)} → ${b.toFixed(1)})`; }
-        else if(a>P.ob && b<=P.ob){ t=-1; why=`RSI dropped out of overbought (${a.toFixed(1)} → ${b.toFixed(1)})`; }
+        if(a<P.os && b>=P.os){ t=1; why=`RSI thoát khỏi vùng quá bán (${a.toFixed(1)} → ${b.toFixed(1)})`; }
+        else if(a>P.ob && b<=P.ob){ t=-1; why=`RSI rơi khỏi vùng quá mua (${a.toFixed(1)} → ${b.toFixed(1)})`; }
       }
     } else if(strategy==='bb'){
       const lo0=I.bb.lo[i-1], up0=I.bb.up[i-1];
       if(lo0!=null){
-        if(C[i-1].c<lo0 && C[i].c>=I.bb.lo[i]){ t=1; why='Price bounced back inside the lower Bollinger Band'; }
-        else if(C[i-1].c>up0 && C[i].c<=I.bb.up[i]){ t=-1; why='Price fell back inside the upper Bollinger Band'; }
+        if(C[i-1].c<lo0 && C[i].c>=I.bb.lo[i]){ t=1; why='Giá bật trở lại vào trong dải Bollinger dưới'; }
+        else if(C[i-1].c>up0 && C[i].c<=I.bb.up[i]){ t=-1; why='Giá rơi trở lại vào trong dải Bollinger trên'; }
+      }
+    } else if(strategy==='cvd'){
+      // Phân kỳ có thể kéo dài nhiều nến; chỉ lấy nến đầu tiên để không vào lại liên tục.
+      const a=I.cvd.dz[i-1], b=I.cvd.dz[i], dv=I.cvd.div[i]!==I.cvd.div[i-1] ? I.cvd.div[i] : 0;
+      if(a!=null && b!=null){
+        if(dv===1 || (a<P.cvdTh && b>=P.cvdTh)){ t=1; why=dv===1?`Phân kỳ CVD tăng: giá thủng đáy ${P.cvdP} nến nhưng CVD giữ được`:`Mua chủ động vượt ngưỡng (CVD ${P.cvdP} nến +${(b*100).toFixed(1)}%)`; }
+        else if(dv===-1 || (a>-P.cvdTh && b<=-P.cvdTh)){ t=-1; why=dv===-1?`Phân kỳ CVD giảm: giá vượt đỉnh ${P.cvdP} nến nhưng CVD không theo`:`Bán chủ động vượt ngưỡng (CVD ${P.cvdP} nến ${(b*100).toFixed(1)}%)`; }
+      }
+    } else if(strategy==='funding'){
+      // Ngược đám đông: funding quá cao nghĩa là phe Long dùng đòn bẩy dày, dễ bị quét.
+      const F=I.fund24 || (I.fund24=funding24h(C, I.fundHist || I.fundCum));
+      const a=F?.[i-1], b=F?.[i];
+      if(a!=null && b!=null){
+        if(a>P.fundLo/100 && b<=P.fundLo/100){ t=1; why=`Funding 24h rơi xuống ${(b*100).toFixed(3)}% (≤ ${P.fundLo}%) → phe Short đông, dễ bị ép`; }
+        else if(a<P.fundHi/100 && b>=P.fundHi/100){ t=-1; why=`Funding 24h vọt lên ${(b*100).toFixed(3)}% (≥ ${P.fundHi}%) → phe Long quá đòn bẩy`; }
       }
     } else { // score
       const a=I.score[i-1], b=I.score[i];
       if(a!=null && b!=null){
-        if(a<P.th && b>=P.th){ t=1; why=`Confluence score rose to ${b} (≥ +${P.th})`; }
-        else if(a>-P.th && b<=-P.th){ t=-1; why=`Confluence score fell to ${b} (≤ −${P.th})`; }
+        if(a<P.th && b>=P.th){ t=1; why=`Điểm hợp lưu tăng lên ${b} (≥ +${P.th})`; }
+        else if(a>-P.th && b<=-P.th){ t=-1; why=`Điểm hợp lưu giảm xuống ${b} (≤ −${P.th})`; }
       }
+    }
+    // Bộ lọc chế độ thị trường: chỉ chặn LỆNH MUA, không bao giờ chặn lệnh bán —
+    // luôn phải cho phép thoát. Chiến lược theo xu hướng cần ADX cao, chiến lược
+    // hồi về trung bình cần ADX thấp; đây chính là điều tab Hướng dẫn vẫn nói
+    // nhưng code trước đây chưa bao giờ thực thi.
+    // Chỉ áp cho chiến lược HỒI VỀ TRUNG BÌNH (rsi, bb). Đo trên 3 năm: chặn
+    // chúng khi ADX cao giúp tránh bắt dao rơi ngược xu hướng — ETH 4h rsi đi từ
+    // -31,1% lên +21,3%. Ngược lại, bắt ema/macd chờ ADX ≥ 25 lại khiến vào lệnh
+    // MUỘN, vì ADX là chỉ báo trễ: nó thấp đúng lúc xu hướng vừa bắt đầu.
+    // SOL 4h ema rơi từ +168,7% xuống +27,8% khi bị chặn như vậy.
+    // Với long/short, bộ lọc áp cho CẢ hai chiều: vào lệnh hồi về trung bình
+    // ngược một xu hướng mạnh đều tệ như nhau, dù là mua hay bán khống.
+    if(t!==0 && P.regime==='on' && (strategy==='rsi'||strategy==='bb')){
+      const a=I.adx.adx[i];
+      if(a!=null && a>=P.adxTh) t=0;
     }
     if(t) sig.push({i, type: t>0?'buy':'sell', price: C[i].c, why});
   }
@@ -413,36 +891,212 @@ function genSignals(strategy,C,I,P){
 }
 
 /* ============================== BACKTEST ============================== */
-function backtest(C,sig,P){
-  const fee=P.fee/100, START=1000;
-  let cash=START, qty=0, entry=0, entryI=-1;
-  const trades=[], eq=[]; let peak=START, mdd=0;
-  const sm=new Map(sig.map(s=>[s.i,s]));
-  for(let i=0;i<C.length;i++){
+// Initial stop for a long opened at `entry`. One helper so the backtest, the
+// trade plan and the per-signal forensics can never disagree. null = no stop.
+// dir = +1 mua (cắt lỗ nằm DƯỚI giá vào), -1 bán khống (cắt lỗ nằm TRÊN).
+function stopPrice(entry, atrV, P, dir=1){
+  if(P.stopMode==='atr') return (atrV>0 && P.atrMult>0) ? entry-dir*P.atrMult*atrV : null;
+  return P.sl>0 ? entry*(1-dir*P.sl/100) : null;
+}
+
+// Chạy MỘT vị thế về phía trước từ nến khớp lệnh, áp dụng thang thoát lệnh theo
+// thứ tự ưu tiên. dir = +1 mua (long), -1 bán khống (short). Mọi so sánh đều
+// nhân với dir để một nhánh code phục vụ được cả hai chiều.
+function runPosition(C,I,P,fillIdx,dir,isFlipSignal){
+  const entry=C[fillIdx].o;
+  const stop0=stopPrice(entry, I.atr[fillIdx] ?? 0, P, dir);
+  const risk=stop0!=null ? Math.abs(entry-stop0) : null;
+  const legs=[]; let left=1, scaled=false, stop=stop0;
+  let ext=dir>0 ? C[fillIdx].h : C[fillIdx].l;   // giá cực trị theo hướng có lợi
+  let mfe=0, mae=0, exitIdx=null, armed=false;
+  for(let i=fillIdx;i<C.length;i++){
     const x=C[i];
-    if(qty>0){
-      let px=null, why='';
-      const slPx=entry*(1-P.sl/100), tpPx=entry*(1+P.tp/100);
-      if(P.sl>0 && x.l<=slPx){ px=Math.min(x.o,slPx); why='Stop-loss'; }
-      else if(P.tp>0 && x.h>=tpPx){ px=Math.max(x.o,tpPx); why='Take-profit'; }
-      else if(sm.get(i)?.type==='sell'){ px=x.c; why='Sell signal'; }
-      if(px!=null){
-        const before=qty*entry/(1-fee);
-        cash=qty*px*(1-fee);
-        trades.push({ei:entryI, xi:i, entry, exit:px, why, pnl: cash/before-1});
-        qty=0;
-      }
-    } else if(sm.get(i)?.type==='buy'){
-      qty=cash*(1-fee)/x.c; entry=x.c; entryI=i; cash=0;
+    const fav=dir>0 ? x.h : x.l;   // cực trị có lợi cho ta
+    const adv=dir>0 ? x.l : x.h;   // cực trị bất lợi
+    ext = dir>0 ? Math.max(ext,fav) : Math.min(ext,fav);
+    mfe = Math.max(mfe, dir*(fav-entry)/entry);
+    mae = Math.min(mae, dir*(adv-entry)/entry);
+    // Hysteresis chỉ có nghĩa khi điểm hợp lưu đã từng đạt ngưỡng vào lệnh THEO
+    // HƯỚNG của ta. Thiếu nó, chiến lược bắt đáy/bắt đỉnh vào lệnh ở sai phía
+    // ngưỡng và bị đóng ngay nến kế tiếp.
+    const prev=i>0 && I.score ? I.score[i-1] : null;
+    if(prev!=null && dir*prev>=P.th) armed=true;
+
+    const tpPx=P.tp>0 ? entry*(1+dir*P.tp/100) : null;
+    // 0. Nến MỞ CỬA vượt qua mục tiêu là trường hợp không mơ hồ: lệnh limit chờ
+    // sẵn khớp ngay tại giá mở cửa, trước khi giá kịp chạy ngược về mức cắt lỗ.
+    if(tpPx!=null && dir*(x.o-tpPx)>=0){
+      legs.push({idx:i, px:x.o, why:'Chốt lời', frac:left});
+      left=0; exitIdx=i; break;
     }
-    const v=cash+qty*x.c; eq.push(v); peak=Math.max(peak,v); mdd=Math.max(mdd,(peak-v)/peak);
+    // 1+2. Cắt lỗ cứng, được dời theo giá bằng Chandelier. Kích hoạt theo giá nên
+    // khớp ngay trong nến, không trễ sang nến sau.
+    let eff=stop;
+    if(P.trail>0 && i>fillIdx && I.atr[i]!=null){
+      const tr=ext-dir*P.trail*I.atr[i];
+      if(eff==null || dir*(tr-eff)>0) eff=tr;   // chỉ dời theo hướng có lợi
+    }
+    // Ưu tiên cắt lỗ trước mục tiêu khi cả hai cùng bị chạm trong một nến: dữ
+    // liệu OHLC không cho biết thứ tự, nên chọn kịch bản bất lợi.
+    if(eff!=null && dir*(adv-eff)<=0){
+      const fill=dir>0 ? Math.min(x.o,eff) : Math.max(x.o,eff);
+      legs.push({idx:i, px:fill, why:(stop0!=null && dir*(eff-stop0)>0)?'Stop dời theo giá':'Cắt lỗ', frac:left});
+      left=0; exitIdx=i; break;
+    }
+    // 3. Chốt lời cố định bị chạm trong nến.
+    if(tpPx!=null && dir*(fav-tpPx)>=0){
+      const fill=dir>0 ? Math.max(x.o,tpPx) : Math.min(x.o,tpPx);
+      legs.push({idx:i, px:fill, why:'Chốt lời', frac:left});
+      left=0; exitIdx=i; break;
+    }
+    // 4. Chốt một nửa tại bội số R, phần còn lại đưa stop về hoà vốn.
+    if(!scaled && P.scaleR>0 && risk>0){
+      const tgt=entry+dir*P.scaleR*risk;
+      if(dir*(fav-tgt)>=0){
+        const fill=dir>0 ? Math.max(x.o,tgt) : Math.min(x.o,tgt);
+        legs.push({idx:i, px:fill, why:`Chốt một phần ${P.scaleR}R`, frac:left/2});
+        left/=2; scaled=true; stop=entry;
+      }
+    }
+    // 5. Thoát theo tín hiệu đảo chiều — quyết định ở nến trước, khớp tại giá mở.
+    const hyst = armed && P.exitTh>-100 && prev!=null && dir*prev<=P.exitTh;
+    if(i>fillIdx && i-fillIdx>=(P.minHold||0) && (isFlipSignal(i-1,dir) || hyst)){
+      legs.push({idx:i, px:x.o, why:hyst&&!isFlipSignal(i-1,dir)?`Điểm thoát ≤ ${P.exitTh}`:'Tín hiệu đảo chiều', frac:left});
+      left=0; exitIdx=i; break;
+    }
+    // 6. Thoát theo thời gian: vốn bị giam mà chưa đạt +1R.
+    if(P.timeStop>0 && i-fillIdx>=P.timeStop && risk>0 && dir*(x.c-entry)<risk){
+      legs.push({idx:i, px:x.c, why:`Hết thời gian ${P.timeStop} nến`, frac:left});
+      left=0; exitIdx=i; break;
+    }
+  }
+  return {entry, fillIdx, dir, stop:stop0, risk, legs, left, mfe, mae, exitIdx,
+          target: risk>0 && P.scaleR>0 ? entry+dir*P.scaleR*risk : null};
+}
+
+// Chi phí funding luỹ kế cho vị thế giữ từ nến a đến nến b. Dùng funding lịch sử
+// thật khi tải được (I.fundCum, luỹ kế phía Long); nếu không thì quay về ước
+// lượng cố định. Vị thế mua trả khi funding dương, bán khống thì nhận.
+function fundCost(I,P,a,b,dir){
+  const sign = dir>0 ? 1 : -1;
+  if(I && I.fundCum) return sign*(I.fundCum[b]-I.fundCum[a]);
+  return sign*(P.funding||0)/100*(b-a)*(P.barsPerFunding||0);
+}
+
+// Lãi/lỗ theo tỷ lệ trên GIÁ TRỊ DANH NGHĨA, đúng cho cả hai chiều. Phí và trượt
+// giá tính trên cả hai đầu. `fund` là chi phí funding đã luỹ kế từ fundCost().
+function posPnl(entry, px, dir, fund, P){
+  const cost=(P.fee + (P.slip||0))/100;
+  return dir*(px/entry-1) - cost*(1+px/entry) - fund;
+}
+
+// Bootstrap thứ tự các lệnh. Một con số lợi nhuận đơn lẻ không cho biết kết quả
+// đó chắc chắn đến đâu; xáo trộn cùng bộ lệnh 1000 lần thì thấy được dải thật.
+function monteCarlo(bt, runs=1000){
+  const r=bt.trades.filter(t=>t.xi!=null).map(t=>t.pnl*t.frac);
+  if(r.length<5) return null;
+  const rets=[], dds=[]; let ruin=0;
+  for(let k=0;k<runs;k++){
+    let eq=1, peak=1, dd=0;
+    for(let i=0;i<r.length;i++){
+      eq *= 1 + r[(Math.random()*r.length)|0];
+      if(eq<=0){ eq=0; dd=1; break; }
+      peak=Math.max(peak,eq); dd=Math.max(dd,(peak-eq)/peak);
+    }
+    if(eq<=0.5) ruin++;
+    rets.push(eq-1); dds.push(dd);
+  }
+  rets.sort((a,b)=>a-b); dds.sort((a,b)=>a-b);
+  const q=(a,p)=>a[Math.min(a.length-1, Math.floor(p*a.length))];
+  return {n:r.length, runs, p5:q(rets,0.05), p50:q(rets,0.5), p95:q(rets,0.95),
+          pPos:rets.filter(v=>v>0).length/runs, ddP95:q(dds,0.95), ruin:ruin/runs};
+}
+
+function backtest(C,sig,P,I){
+  const START=1000, lev=Math.max(1,P.leverage||1), cost=(P.fee+(P.slip||0))/100;
+  const sm=new Map(sig.map(s=>[s.i,s]));
+  // Tín hiệu ngược chiều vị thế hiện tại thì đóng lệnh (và lật chiều nếu cho phép).
+  const isFlipSignal=(i,dir)=>{ const s=sm.get(i); return !!s && (dir>0 ? s.type==='sell' : s.type==='buy'); };
+  const allowShort = P.side!=='long';
+
+  let equity=START, pos=null, legAt=0, eqAtEntry=0, left=0, notional=lev;
+  const trades=[], eq=[]; let peak=START, mdd=0, liquidatedAt=null;
+
+  let closedAt=-1, closedPx=null;
+  const closeDue=b=>{
+    if(!pos) return;
+    while(legAt<pos.legs.length && pos.legs[legAt].idx===b){
+        const L=pos.legs[legAt];
+        const f=posPnl(pos.entry, L.px, pos.dir, fundCost(I,P,pos.fillIdx,b,pos.dir), P)*notional;
+        const abs=eqAtEntry*L.frac*f;
+        equity+=abs; left-=L.frac;
+        trades.push({ei:pos.fillIdx, xi:b, dir:pos.dir, entry:pos.entry, exit:L.px, why:L.why, frac:L.frac,
+                     r: pos.risk>0 ? pos.dir*(L.px-pos.entry)/pos.risk : null,
+                     pnlAbs:abs, pnl:f});
+        legAt++;
+      }
+      if(left<=1e-12){ closedAt=b; closedPx=pos.legs[legAt-1].px; pos=null; left=0; }
+  };
+
+  for(let b=0;b<C.length;b++){
+    closeDue(b);
+    // Mở lệnh mới: quyết định ở nến b-1, khớp tại giá mở cửa nến b. Nếu lệnh cũ
+    // thoát giữa nến này thì giá mở cửa đã qua lúc còn vị thế, không thể vào lại ở đó.
+    const canOpen = closedAt!==b || closedPx===C[b].o;
+    if(!pos && !liquidatedAt && canOpen){
+      const s=sm.get(b-1);
+      const dir = s ? (s.type==='buy' ? 1 : (allowShort ? -1 : 0)) : 0;
+      if(dir!==0){
+        pos=runPosition(C,I,P,b,dir,isFlipSignal);
+        // Khối lượng theo rủi ro: đặt sao cho chạm cắt lỗ là mất đúng riskPct%
+        // vốn, không bao giờ vượt quá đòn bẩy cho phép. riskPct = 0 giữ hành vi
+        // cũ (toàn bộ vốn mỗi lệnh), vốn là thứ tạo ra sụt giảm 40–47%.
+        const stopDist = pos.risk>0 ? pos.risk/pos.entry : 0;
+        notional = (P.riskPct>0 && stopDist>0) ? Math.min(lev, (P.riskPct/100)/stopDist) : lev;
+        eqAtEntry=equity; left=1; legAt=0;
+        // runPosition xét cả nến khớp lệnh, nên cắt lỗ ngay trong nến này phải được ghi nhận luôn.
+        closeDue(b);
+      }
+    }
+    // Định giá theo thị trường. Với đòn bẩy, kiểm tra thanh lý bằng giá cực trị
+    // BẤT LỢI trong nến, không phải giá đóng cửa — tài khoản cháy trong phiên,
+    // không đợi đến lúc nến đóng.
+    let v=equity;
+    if(pos && left>0){
+      const fnd=fundCost(I,P,pos.fillIdx,b,pos.dir);
+      const adv=pos.dir>0 ? C[b].l : C[b].h;
+      const worst=equity+eqAtEntry*left*posPnl(pos.entry, adv, pos.dir, fnd, P)*notional;
+      // Áp dụng ở MỌI mức đòn bẩy, kể cả 1x: vị thế bán khống mất 100% khi giá
+      // tăng gấp đôi và âm tiếp sau đó. Không chặn thì đường vốn xuống dưới 0 và
+      // sụt giảm tối đa báo ra những con số vô nghĩa như -221%.
+      // Sàn thanh lý khi vốn còn lại chạm ký quỹ duy trì, không phải khi về 0 —
+      // sàn đóng lệnh trước đó, nên mốc 0 là lạc quan.
+      const maint=eqAtEntry*left*notional*(P.maintMargin||0)/100;
+      if(worst<=maint && !liquidatedAt){
+        liquidatedAt=b; equity=0; pos=null; left=0;
+        trades.push({ei:b, xi:b, dir:0, entry:C[b].o, exit:adv, why:'💀 THANH LÝ', frac:1,
+                     r:null, pnlAbs:-eqAtEntry, pnl:-1});
+      } else {
+        v=equity+eqAtEntry*left*posPnl(pos.entry, C[b].c, pos.dir, fnd, P)*notional;
+      }
+    }
+    if(liquidatedAt) v=0;
+    eq.push(v); peak=Math.max(peak,v); mdd=Math.max(mdd,peak>0?(peak-v)/peak:0);
   }
   let open=null;
-  if(qty>0){ const last=C[C.length-1].c; open={ei:entryI, xi:null, entry, exit:last, why:'Open', pnl:(last*(1-fee))/(entry/(1-fee))-1}; trades.push(open); }
+  if(pos && left>0){
+    const last=C[C.length-1].c;
+    const f=posPnl(pos.entry, last, pos.dir, fundCost(I,P,pos.fillIdx,C.length-1,pos.dir), P)*notional;
+    open={ei:pos.fillIdx, xi:null, dir:pos.dir, entry:pos.entry, exit:last, why:'Đang mở', frac:left,
+          r: pos.risk>0 ? pos.dir*(last-pos.entry)/pos.risk : null, pnlAbs:eqAtEntry*left*f, pnl:f};
+    trades.push(open);
+  }
   const closed=trades.filter(t=>t.xi!=null);
   const wins=closed.filter(t=>t.pnl>0), losses=closed.filter(t=>t.pnl<=0);
-  const gW=wins.reduce((a,t)=>a+t.pnl,0), gL=Math.abs(losses.reduce((a,t)=>a+t.pnl,0));
-  const bh=C.map(x=>START*(1-fee)*x.c/C[0].c);
+  // Profit factor must sum currency, not percentages: the engine compounds, so a
+  // +50% on $1,000 and a -40% on $1,500 are not comparable as fractions.
+  const gW=wins.reduce((a,t)=>a+t.pnlAbs,0), gL=Math.abs(losses.reduce((a,t)=>a+t.pnlAbs,0));
+  const bh=C.map(x=>START*(1-cost)*x.c/C[0].c*(1-cost));
   return {eq, bh, trades, final:eq[eq.length-1], ret:eq[eq.length-1]/START-1, bhRet:bh[bh.length-1]/START-1,
           winRate: closed.length? wins.length/closed.length : 0, n:closed.length, mdd,
           pf: gL>0 ? gW/gL : (gW>0 ? Infinity : 0), open};
@@ -471,7 +1125,24 @@ function params(){
   const n=(id,d)=>{ const v=parseFloat($(id).value); return isNaN(v)?d:v; };
   let fast=Math.max(2,Math.round(n('pFast',20))), slow=Math.max(3,Math.round(n('pSlow',50)));
   if(fast>=slow) slow=fast+1;
-  return {fast, slow, rsiP:Math.max(2,Math.round(n('pRsi',14))), os:n('pOs',30), ob:n('pOb',70), th:n('pTh',40), sl:n('pSl',0), tp:n('pTp',0), fee:n('pFee',0.1)};
+  return {fast, slow, rsiP:Math.max(2,Math.round(n('pRsi',14))), os:n('pOs',30), ob:n('pOb',70), th:n('pTh',40),
+          sl:n('pSl',0), tp:n('pTp',0), fee:n('pFee',0.05), slip:Math.max(0,n('pSlip',0.02)),
+          riskPct:Math.max(0,n('pRiskPct',0)), maintMargin:Math.max(0,n('pMaint',0.5)),
+          realFunding:$('pRealFund').value==='on',
+          stopMode:$('pStopMode').value||'atr', atrMult:n('pAtrMult',3), trail:n('pTrail',0),
+          scaleR:n('pScaleR',0), timeStop:Math.max(0,Math.round(n('pTimeStop',0))), exitTh:n('pExitTh',-100),
+          regime:$('pRegime').value||'on', adxTh:n('pAdxTh',25),
+          minHold:Math.max(0,Math.round(n('pMinHold',10))),
+          side:$('pSide').value||'both', leverage:Math.max(1,n('pLev',1)),
+          funding:n('pFunding',0), barsPerFunding:Math.max(0,n('pFundPerBar',0)),
+          cvdP:Math.max(3,Math.round(n('pCvdP',20))), cvdTh:Math.max(0,n('pCvdTh',5))/100, cvdW:Math.max(0,n('pCvdW',0)),
+          fundHi:n('pFundHi',0.1), fundLo:n('pFundLo',0),
+          ...obParams(n)};
+}
+function obParams(n){
+  const obRange=Math.min(20,Math.max(0.5,n('pObRange',3)));
+  // Giới hạn 60 vùng mỗi phía để biểu đồ còn đọc được.
+  return {obRange, obStep:Math.max(obRange/60, Math.min(obRange, n('pObStep',0.25)))};
 }
 function selectedSymbol(){
   const c=$('custom').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -487,26 +1158,45 @@ const baseOpts=(extra={})=>({
   responsive:true, maintainAspectRatio:false, animation:false,
   interaction:{mode:'index', intersect:false},
   plugins:{legend:{labels:{boxWidth:10, usePointStyle:true}}, tooltip:{filter:it=>it.raw!=null}, ...extra.plugins},
-  scales:{x:{ticks:{maxTicksLimit:8, maxRotation:0}, grid:{display:false}}, ...extra.scales}
+  scales:{x:{ticks:{maxTicksLimit:8, maxRotation:0, autoSkipPadding:24}, grid:{display:false}}, ...extra.scales}
 });
 
 /* ============================== ANALYZE ============================== */
 async function analyze(){
-  const sym=selectedSymbol(), interval=$('interval').value, limit=+$('limit').value, strategy=$('strategy').value, P=params();
-  $('runBtn').disabled=true; $('status').textContent=`Loading ${sym} ${interval}…`;
+  const sym=selectedSymbol(), interval=$('interval').value, strategy=$('strategy').value, P=params();
+  const view=candleCount($('limit').value, interval);
+  // Chỉ báo cần nến khởi động: với cửa sổ nhỏ, tải thêm rồi chỉ hiển thị/backtest phần cuối.
+  const warm=view<200 ? Math.max(200, P.slow+30) : 0, limit=view+warm;
+  $('runBtn').disabled=true; $('status').textContent=`Đang tải ${sym} ${interval}…`;
   try{
-    const {candles:C, source, live}=await fetchCandles(sym, interval, limit);
-    if(C.length < P.slow+30) throw new Error('Not enough candles for the selected parameters.');
+    const {candles:C, source, live}=await fetchCandles(sym, interval, limit,
+      (got,want)=>{ if(want>1000) $('status').textContent=`Đang tải ${sym} ${interval}… ${got}/${want} nến`; });
+    if(C.length < P.slow+30) throw new Error('Không đủ số nến cho bộ tham số đã chọn.');
     const I=compute(C,P);
+    if(P.realFunding || strategy==='funding'){
+      $('status').textContent=`Đang tải funding lịch sử ${sym}…`;
+      const fc=await fetchFunding(sym, C);
+      if(fc){ I.fundHist=fc; if(P.realFunding){ I.fundCum=fc; I.fundReal=true; } }
+      else if(strategy==='funding') throw new Error(`Không lấy được funding lịch sử của ${sym} (mã cần có hợp đồng futures USDT-M).`);
+    }
     const sig=genSignals(strategy,C,I,P);
-    const bt=backtest(C,sig,P);
     const lv=levels(C);
-    STATE={sym, interval, C, I, sig, bt, lv, P, strategy};
+    let Cv=C, Iv=I, sigv=sig, from=0;
+    if(warm>0 && C.length>view){
+      from=C.length-view;
+      const cut=o=>Array.isArray(o) ? (o.length===C.length ? o.slice(from) : o)
+        : o && Object.getPrototypeOf(o)===Object.prototype ? Object.fromEntries(Object.entries(o).map(([k,v])=>[k,cut(v)])) : o;
+      Cv=C.slice(from); Iv=cut(I);
+      sigv=sig.filter(s=>s.i>=from).map(s=>({...s, i:s.i-from}));
+    }
+    const bt=backtest(Cv,sigv,P,Iv);
+    STATE={sym, interval, C:Cv, I:Iv, sig:sigv, bt, lv, P, strategy, view, warm:from>0?from:0, small:view<200};
     $('srcBadge').textContent=source;
     $('srcBadge').className='px-2 py-1 rounded-full '+(live?'bg-emerald-900/60 text-emerald-300':'bg-amber-900/60 text-amber-300');
-    $('updated').textContent='Updated '+new Date().toLocaleTimeString();
+    $('updated').textContent='Cập nhật '+new Date().toLocaleTimeString('vi-VN');
     render();
-    $('status').textContent=`${sym}/USDT · ${interval} · ${C.length} candles · ${sig.length} signals`;
+    loadOrderFlow(sym, interval, P);
+    $('status').textContent=`${sym}/USDT · ${interval} · ${from>0?`${view} nến (+${from} nến khởi động)`:`${C.length} nến`} · ${sigv.length} tín hiệu`;
   }catch(e){
     $('status').innerHTML=`<span class="text-rose-400">⚠️ ${e.message}</span>`;
   }finally{ $('runBtn').disabled=false; }
@@ -520,42 +1210,42 @@ function render(){
   // KPIs
   $('kPrice').textContent=fmtP(price);
   const chg=price/C[0].c-1, chg1=price/C[n-2].c-1;
-  $('kChange').innerHTML=`<span class="${pctCls(chg1)}">${fmtPct(chg1)}</span> last candle · <span class="${pctCls(chg)}">${fmtPct(chg)}</span> period`;
+  $('kChange').innerHTML=`<span class="${pctCls(chg1)}">${fmtPct(chg1)}</span> nến gần nhất · <span class="${pctCls(chg)}">${fmtPct(chg)}</span> cả kỳ`;
   const sc=scoreAt(n-1,C,I,P), rl=recLabel(sc.s);
   $('kRec').textContent=rl.t; $('kRec').className='kpi-v '+rl.c;
   $('kGauge').style.left=`calc(${(sc.s+100)/2}% - 3px)`;
-  $('kScore').textContent=`Confluence score: ${sc.s>0?'+':''}${sc.s} / 100`;
+  $('kScore').textContent=`Điểm hợp lưu: ${sc.s>0?'+':''}${sc.s} / 100`;
   const r=I.rsi[n-1];
   $('kRsi').textContent=r.toFixed(1);
   $('kRsi').className='kpi-v '+(r<=P.os?'text-emerald-400':r>=P.ob?'text-rose-400':'text-slate-100');
-  $('kRsiTxt').textContent=r<=P.os?'Oversold':r>=P.ob?'Overbought':r>=50?'Bullish zone':'Bearish zone';
+  $('kRsiTxt').textContent=r<=P.os?'Quá bán':r>=P.ob?'Quá mua':r>=50?'Vùng tăng giá':'Vùng giảm giá';
   const up=price>I.emaS[n-1] && I.emaF[n-1]>I.emaS[n-1], dn=price<I.emaS[n-1] && I.emaF[n-1]<I.emaS[n-1];
-  $('kTrend').textContent=up?'⬆ Uptrend':dn?'⬇ Downtrend':'↔ Sideways';
+  $('kTrend').textContent=up?'⬆ Xu hướng tăng':dn?'⬇ Xu hướng giảm':'↔ Đi ngang';
   $('kTrend').className='kpi-v '+(up?'text-emerald-400':dn?'text-rose-400':'text-slate-200');
   $('kTrendTxt').textContent=`EMA ${P.fast}: ${fmtP(I.emaF[n-1])} · EMA ${P.slow}: ${fmtP(I.emaS[n-1])}`;
   const ls=sig[sig.length-1];
   if(ls){
-    $('kLast').textContent=ls.type==='buy'?'▲ BUY':'▼ SELL';
+    $('kLast').textContent=ls.type==='buy'?'▲ MUA':'▼ BÁN';
     $('kLast').className='kpi-v '+(ls.type==='buy'?'text-emerald-400':'text-rose-400');
     const since=price/ls.price-1;
-    $('kLastTxt').innerHTML=`${n-1-ls.i} candles ago @ ${fmtP(ls.price)} · <span class="${pctCls(since)}">${fmtPct(since)}</span>`;
-  } else { $('kLast').textContent='None'; $('kLast').className='kpi-v text-slate-400'; $('kLastTxt').textContent='No signal in this window'; }
+    $('kLastTxt').innerHTML=`${n-1-ls.i} nến trước @ ${fmtP(ls.price)} · <span class="${pctCls(since)}">${fmtPct(since)}</span>`;
+  } else { $('kLast').textContent='Không có'; $('kLast').className='kpi-v text-slate-400'; $('kLastTxt').textContent='Không có tín hiệu nào trong khoảng này'; }
 
   // Price chart
   const buy=Array(n).fill(null), sell=Array(n).fill(null);
   sig.forEach(s=>{ if(s.type==='buy') buy[s.i]=C[s.i].l*0.997; else sell[s.i]=C[s.i].h*1.003; });
   const sigByI=new Map(sig.map(s=>[s.i,s]));
   mkChart('cPrice',{type:'line', data:{labels, datasets:[
-    {label:'Price', data:C.map(x=>x.c), borderColor:'#e2e8f0', borderWidth:1.5, pointRadius:0, tension:0.1},
+    {label:'Giá', data:C.map(x=>x.c), borderColor:'#e2e8f0', borderWidth:1.5, pointRadius:0, tension:0.1},
     {label:`EMA ${P.fast}`, data:I.emaF, borderColor:'#38bdf8', borderWidth:1.2, pointRadius:0},
     {label:`EMA ${P.slow}`, data:I.emaS, borderColor:'#f59e0b', borderWidth:1.2, pointRadius:0},
-    {label:'BB upper', data:I.bb.up, borderColor:'rgba(167,139,250,0.55)', borderDash:[4,4], borderWidth:1, pointRadius:0},
-    {label:'BB lower', data:I.bb.lo, borderColor:'rgba(167,139,250,0.55)', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:'-1', backgroundColor:'rgba(167,139,250,0.06)'},
-    {label:'Buy', data:buy, showLine:false, pointStyle:'triangle', pointRadius:7, pointHoverRadius:10, backgroundColor:'#22c55e', borderColor:'#14532d'},
-    {label:'Sell', data:sell, showLine:false, pointStyle:'triangle', rotation:180, pointRadius:7, pointHoverRadius:10, backgroundColor:'#ef4444', borderColor:'#7f1d1d'}
+    {label:'BB trên', data:I.bb.up, borderColor:'rgba(167,139,250,0.55)', borderDash:[4,4], borderWidth:1, pointRadius:0},
+    {label:'BB dưới', data:I.bb.lo, borderColor:'rgba(167,139,250,0.55)', borderDash:[4,4], borderWidth:1, pointRadius:0, fill:'-1', backgroundColor:'rgba(167,139,250,0.06)'},
+    {label:'Mua', data:buy, showLine:false, pointStyle:'triangle', pointRadius:7, pointHoverRadius:10, backgroundColor:'#22c55e', borderColor:'#14532d'},
+    {label:'Bán', data:sell, showLine:false, pointStyle:'triangle', rotation:180, pointRadius:7, pointHoverRadius:10, backgroundColor:'#ef4444', borderColor:'#7f1d1d'}
   ]}, options:baseOpts({
     plugins:{tooltip:{filter:it=>it.raw!=null, callbacks:{label:ctx=>{
-      if(ctx.dataset.label==='Buy'||ctx.dataset.label==='Sell'){ const s=sigByI.get(ctx.dataIndex); return `${ctx.dataset.label.toUpperCase()} @ ${fmtP(s.price)} – ${s.why}`; }
+      if(ctx.dataset.label==='Mua'||ctx.dataset.label==='Bán'){ const s=sigByI.get(ctx.dataIndex); return `${ctx.dataset.label.toUpperCase()} @ ${fmtP(s.price)} – ${s.why}`; }
       return `${ctx.dataset.label}: ${fmtP(ctx.raw)}`; }}}},
     scales:{y:{position:'right', ticks:{callback:v=>fmtP(v)}}}
   })});
@@ -563,101 +1253,506 @@ function render(){
   // RSI
   mkChart('cRsi',{type:'line', data:{labels, datasets:[
     {label:'RSI', data:I.rsi, borderColor:'#a78bfa', borderWidth:1.3, pointRadius:0},
-    {label:`Overbought ${P.ob}`, data:Array(n).fill(P.ob), borderColor:'rgba(239,68,68,0.6)', borderDash:[4,4], borderWidth:1, pointRadius:0},
-    {label:`Oversold ${P.os}`, data:Array(n).fill(P.os), borderColor:'rgba(34,197,94,0.6)', borderDash:[4,4], borderWidth:1, pointRadius:0}
+    {label:`Quá mua ${P.ob}`, data:Array(n).fill(P.ob), borderColor:'rgba(239,68,68,0.6)', borderDash:[4,4], borderWidth:1, pointRadius:0},
+    {label:`Quá bán ${P.os}`, data:Array(n).fill(P.os), borderColor:'rgba(34,197,94,0.6)', borderDash:[4,4], borderWidth:1, pointRadius:0}
   ]}, options:baseOpts({scales:{y:{min:0, max:100, position:'right'}}})});
 
   // MACD
   mkChart('cMacd',{type:'bar', data:{labels, datasets:[
     {type:'bar', label:'Histogram', data:I.macd.h, backgroundColor:I.macd.h.map(v=>v>=0?'rgba(34,197,94,0.6)':'rgba(239,68,68,0.6)'), order:2},
     {type:'line', label:'MACD', data:I.macd.m, borderColor:'#38bdf8', borderWidth:1.2, pointRadius:0, order:1},
-    {type:'line', label:'Signal', data:I.macd.sg, borderColor:'#f59e0b', borderWidth:1.2, pointRadius:0, order:1}
+    {type:'line', label:'Đường tín hiệu', data:I.macd.sg, borderColor:'#f59e0b', borderWidth:1.2, pointRadius:0, order:1}
   ]}, options:baseOpts({scales:{y:{position:'right'}}})});
 
-  renderPlan(sc, price, I.atr[n-1], lv);
+  // CVD
+  $('cvdTitle').textContent=`· cột = áp lực ròng ${P.cvdP} nến`;
+  mkChart('cCvd',{type:'bar', data:{labels, datasets:[
+    {type:'bar', label:`Áp lực ${P.cvdP} nến %`, data:I.cvd.dz.map(v=>v==null?null:v*100), yAxisID:'y1',
+     backgroundColor:I.cvd.dz.map(v=>v>=0?'rgba(34,197,94,0.45)':'rgba(239,68,68,0.45)'), order:2},
+    {type:'line', label:'CVD luỹ kế', data:I.cvd.cum, borderColor:'#38bdf8', borderWidth:1.2, pointRadius:0, yAxisID:'y', order:1}
+  ]}, options:baseOpts({scales:{y:{position:'right', ticks:{callback:v=>(v<0?'−':'')+fmtUsd(Math.abs(v))}},
+    y1:{position:'left', grid:{display:false}, ticks:{callback:v=>v+'%'}}}})});
+
+  renderPlan(sc, price, I.atr[n-1], lv, P);
 
   // Reasons
   $('reasons').innerHTML=sc.reasons.map(x=>{
     const cls=x.w>0?'text-emerald-400':x.w<0?'text-rose-400':'text-slate-400';
     const icon=x.w>0?'▲':x.w<0?'▼':'•';
     return `<li class="flex items-start gap-3"><span class="${cls} w-12 shrink-0 font-mono">${icon} ${x.w>0?'+':''}${x.w}</span><span>${x.t}</span></li>`;
-  }).join('') + `<li class="pt-2 mt-2 border-t border-slate-800 text-slate-400">Total score <b class="${rl.c}">${sc.s>0?'+':''}${sc.s}</b> → <b class="${rl.c}">${rl.t}</b></li>`;
+  }).join('') + `<li class="pt-2 mt-2 border-t border-slate-800 text-slate-400">Tổng điểm <b class="${rl.c}">${sc.s>0?'+':''}${sc.s}</b> → <b class="${rl.c}">${rl.t}</b></li>`;
 
-  renderBacktest(C, bt, labels, interval);
+  renderBacktest(C, bt, labels, interval, P, I);
+
+  renderForensics(C,I,P,sig,interval);
 
   // Signal log
   $('sigLog').innerHTML = sig.length ? sig.slice(-15).reverse().map(s=>{
-    const since=price/s.price-1, b=s.type==='buy';
-    return `<tr><td class="whitespace-nowrap">${fmtT(C[s.i].t,interval)}</td><td class="${b?'text-emerald-400':'text-rose-400'} font-semibold">${b?'▲ BUY':'▼ SELL'}</td><td>${fmtP(s.price)}</td><td class="${pctCls(since)}">${fmtPct(since)}</td><td class="text-slate-300">${s.why}</td></tr>`;
-  }).join('') : `<tr><td colspan="5" class="text-slate-500 text-center py-4">No signals generated – try another strategy, timeframe or more candles.</td></tr>`;
+    const b=s.type==='buy', since=(b?1:-1)*(price/s.price-1);
+    return `<tr><td class="whitespace-nowrap">${fmtT(C[s.i].t,interval)}</td><td class="${b?'text-emerald-400':'text-rose-400'} font-semibold">${b?'▲ MUA':'▼ BÁN'}</td><td>${fmtP(s.price)}</td><td class="${pctCls(since)}">${fmtPct(since)}</td><td class="text-slate-300">${s.why}</td></tr>`;
+  }).join('') : `<tr><td colspan="5" class="text-slate-500 text-center py-4">Không sinh ra tín hiệu nào – hãy thử chiến lược khác, khung thời gian khác hoặc tăng số nến.</td></tr>`;
 }
 
-function renderPlan(sc, price, a, lv){
+/* ===================== VÙNG LỆNH & LONG/SHORT ===================== */
+let ofToken=0;
+function fmtUsd(v){ return v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0); }
+async function loadOrderFlow(sym, interval, P){
+  const tok=++ofToken, pair=sym.endsWith('USDT')?sym:sym+'USDT';
+  $('ofNote').textContent='Đang tải sổ lệnh và long/short…';
+  const [ob, ls]=await Promise.all([fetchOrderBook(pair), fetchLongShort(pair, interval)]);
+  if(tok!==ofToken) return;
+  $('ofNote').textContent='Ảnh chụp lúc '+new Date().toLocaleTimeString('vi-VN')+' · chỉ mang tính tham khảo, không tính vào điểm và backtest';
+  const notes=[], C=STATE.C;
+  startLiqStream(pair);
+  const Z=renderZones(ob, P, notes);
+  const L=renderLongShort(ls, interval, notes, C);
+  if(Z || L.A) ofHistRecord({t:Date.now(), sym, price:Z?Z.mid:C[C.length-1].c, imb:Z?+Z.imb.toFixed(4):null,
+    long:L.A?.long ?? null, top:L.T?.ratio ?? null, taker:L.K?.ratio ?? null, oi:L.O?.v ?? null, fund:ls.fund?.rate ?? null});
+  renderOfHist(sym, C, interval);
+  if(notes.length) $('reasons').insertAdjacentHTML('beforeend', notes.map(t=>
+    `<li class="flex items-start gap-3"><span class="text-slate-400 w-12 shrink-0 font-mono">• 0</span><span>${t}</span></li>`).join(''));
+}
+
+function renderZones(ob, P, notes){
+  if(!ob){
+    if(charts.cZones){ charts.cZones.destroy(); delete charts.cZones; }
+    $('obInfo').innerHTML='<span class="text-amber-400">Không lấy được sổ lệnh của mã này.</span>'; $('obWalls').innerHTML=''; return null;
+  }
+  const Z=orderZones(ob.bids, ob.asks, P.obRange, P.obStep);
+  const rows=Z.zones.slice().reverse();
+  const imbCls=Z.imb>0.1?'text-emerald-400':Z.imb<-0.1?'text-rose-400':'text-slate-200';
+  const cover=Math.min(Z.covLo, Z.covHi);
+  $('obInfo').innerHTML=`Sổ lệnh ${ob.market} · giá giữa <b class="text-slate-200">${fmtP(Z.mid)}</b> · mất cân bằng trong ±${Z.imbPct.toFixed(2)}%:
+    <b class="${imbCls}">${Z.imb>0?'+':''}${(Z.imb*100).toFixed(0)}%</b> (chờ mua ${fmtUsd(Z.bidSum)} / chờ bán ${fmtUsd(Z.askSum)} USDT)`
+    + (cover<P.obRange ? `<br><span class="text-amber-400/90">API chỉ trả về sổ lệnh trong khoảng −${Z.covLo.toFixed(2)}% / +${Z.covHi.toFixed(2)}%; vùng xa hơn để trống vì không có dữ liệu.</span>` : '');
+  mkChart('cZones',{type:'bar', data:{
+    labels:rows.map(z=>{ const off=((z.lo+z.hi)/2/Z.mid-1)*100; return `${fmtP((z.lo+z.hi)/2)} (${off>0?'+':''}${off.toFixed(2)}%)`; }),
+    datasets:[
+      {label:'Chờ mua (bid)', data:rows.map(z=>z.known?z.bid:null), backgroundColor:'rgba(34,197,94,0.65)'},
+      {label:'Chờ bán (ask)', data:rows.map(z=>z.known?z.ask:null), backgroundColor:'rgba(239,68,68,0.65)'}
+    ]}, options:{...baseOpts({
+      plugins:{tooltip:{filter:it=>it.raw!=null, callbacks:{label:ctx=>`${ctx.dataset.label}: ${fmtUsd(ctx.raw)} USDT`}}},
+      scales:{x:{stacked:true, ticks:{callback:v=>fmtUsd(v)}, grid:{display:false}}, y:{stacked:true, ticks:{autoSkip:true, maxTicksLimit:16}}}
+    }), indexAxis:'y', interaction:{mode:'nearest', axis:'y', intersect:false}}});
+
+  const below=Z.walls.filter(w=>w.dist<0).sort((a,b)=>(b.bid+b.ask)-(a.bid+a.ask)).slice(0,3).sort((a,b)=>b.dist-a.dist);
+  const above=Z.walls.filter(w=>w.dist>0).sort((a,b)=>(b.bid+b.ask)-(a.bid+a.ask)).slice(0,3).sort((a,b)=>a.dist-b.dist);
+  const line=w=>`<div><span class="${w.side==='bid'?'text-emerald-400':'text-rose-400'}">${w.side==='bid'?'🟩 Tường mua':'🟥 Tường bán'}</span>
+    ${fmtP(w.lo)} – ${fmtP(w.hi)} (${w.dist>0?'+':''}${w.dist.toFixed(2)}%) · ${fmtUsd(w.bid+w.ask)} USDT</div>`;
+  $('obWalls').innerHTML = below.length||above.length
+    ? `<div class="text-slate-400">Tường lệnh (≥ 2,5× trung vị các vùng, bỏ qua 2 vùng sát giá):</div>${above.map(line).join('')}${below.map(line).join('')}`
+    : '<div class="text-slate-500">Không có vùng nào nổi bật hơn hẳn (≥ 2,5× trung vị).</div>';
+
+  drawWalls([...above, ...below]);
+  notes.push(`Sổ lệnh: trong ±${Z.imbPct.toFixed(2)}% quanh giá, ${Z.imb>0.1?'phe mua đặt lệnh chờ nhiều hơn':Z.imb<-0.1?'phe bán đặt lệnh chờ nhiều hơn':'hai phe gần cân bằng'} (${Z.imb>0?'+':''}${(Z.imb*100).toFixed(0)}%).`
+    + (below[0]?` Hỗ trợ gần nhất từ lệnh chờ mua quanh ${fmtP((below[0].lo+below[0].hi)/2)}.`:'')
+    + (above[0]?` Kháng cự gần nhất từ lệnh chờ bán quanh ${fmtP((above[0].lo+above[0].hi)/2)}.`:'')
+    + ' Tường lệnh có thể bị rút bất cứ lúc nào.');
+  return Z;
+}
+
+// Vẽ tường lệnh thành đường ngang trên 25% nến cuối của biểu đồ giá.
+function drawWalls(walls){
+  const pc=charts.cPrice; if(!pc) return;
+  const ds=pc.data.datasets.filter(d=>!d.isWall), n=pc.data.labels.length, from=Math.max(0, n-Math.round(n*0.25));
+  const last=ds[0]?.data[n-1];
+  for(const w of walls){
+    const y=(w.lo+w.hi)/2;
+    // Nến mô phỏng có thể lệch xa giá thật; khi đó đường tường chỉ làm vỡ trục giá.
+    if(!last || Math.abs(y/last-1)>0.1) continue;
+    ds.push({isWall:true, label:`${w.side==='bid'?'Tường mua':'Tường bán'} ${fmtUsd(w.bid+w.ask)} USDT`,
+      data:Array.from({length:n},(_,i)=>i>=from?y:null), borderColor:w.side==='bid'?'rgba(34,197,94,0.75)':'rgba(239,68,68,0.75)',
+      borderDash:[6,3], borderWidth:1.5, pointRadius:0});
+  }
+  pc.data.datasets=ds;
+  pc.options.plugins.legend.labels.filter=it=>!pc.data.datasets[it.datasetIndex]?.isWall;
+  pc.update('none');
+}
+
+function renderLongShort(ls, interval, notes, C){
+  const {acct, top, taker, oi, fund, period}=ls;
+  const last=a=>a?a[a.length-1]:null, A=last(acct), T=last(top), K=last(taker), O=last(oi);
+  const kpi=(t,v,sub,cls)=>`<div class="bg-slate-800/50 rounded-lg p-2"><div class="kpi-t">${t}</div><div class="text-lg font-semibold ${cls}">${v}</div><div class="text-xs text-slate-400">${sub}</div></div>`;
+  const cls=r=>r>1.05?'text-emerald-400':r<0.95?'text-rose-400':'text-slate-200';
+  if(!A && !T && !K){
+    if(charts.cLs){ charts.cLs.destroy(); delete charts.cLs; }
+    $('lsKpis').innerHTML=''; $('lsNote').innerHTML='<span class="text-amber-400">Mã này không có hợp đồng futures USDT-M trên Binance, nên không có dữ liệu long/short, OI, funding và thanh lý.</span>'; return {};
+  }
+  $('lsKpis').innerHTML=
+    kpi('L/S tài khoản', A?A.ratio.toFixed(2):'–', A?`${(A.long*100).toFixed(1)}% tài khoản long`:'', A?cls(A.ratio):'')
+   +kpi('L/S top trader (vị thế)', T?T.ratio.toFixed(2):'–', T?`${(T.long*100).toFixed(1)}% vị thế long`:'', T?cls(T.ratio):'')
+   +kpi('Mua/bán chủ động', K?K.ratio.toFixed(2):'–', 'taker buy / sell', K?cls(K.ratio):'');
+  let oiChg=null, pxChg=null;
+  if(oi && oi.length>1){
+    oiChg=O.v/oi[0].v-1;
+    const p0=priceAt(C, oi[0].t);
+    if(p0) pxChg=C[C.length-1].c/p0-1;
+  }
+  const fr=fund?.rate;
+  $('lsKpis').innerHTML+=
+    kpi('Open Interest', O?fmtUsd(O.v):'–', oiChg!=null?`<span class="${pctCls(oiChg)}">${fmtPct(oiChg,1)}</span> trong ${oi.length} kỳ`:'', '')
+   +kpi('Funding hiện tại', fr!=null?(fr*100).toFixed(4)+'%':'–', fund?`kỳ tới ${new Date(fund.next).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`:'',
+        fr==null?'':fr>=0.0005?'text-amber-400':fr<0?'text-emerald-400':'text-slate-200')
+   +kpi('Giá trong cùng kỳ', pxChg!=null?fmtPct(pxChg,1):'–', 'để đọc cùng OI', pxChg!=null?pctCls(pxChg):'');
+  const base=acct||top||taker;
+  const align=a=>{ if(!a) return base.map(()=>null); const m=new Map(a.map(x=>[x.t,x.ratio])); return base.map(x=>m.get(x.t)??null); };
+  mkChart('cLs',{type:'line', data:{labels:base.map(x=>fmtT(x.t, period==='1d'?'1d':'1h')), datasets:[
+    {label:'L/S tài khoản', data:align(acct), borderColor:'#38bdf8', borderWidth:1.3, pointRadius:0},
+    {label:'L/S top trader', data:align(top), borderColor:'#f59e0b', borderWidth:1.3, pointRadius:0},
+    {label:'Mua/bán chủ động', data:align(taker), borderColor:'#a78bfa', borderWidth:1, pointRadius:0},
+    {label:'OI % thay đổi', data:oi?(()=>{ const m=new Map(oi.map(x=>[x.t, (x.v/oi[0].v-1)*100])); return base.map(x=>m.get(x.t)??null); })():[],
+     borderColor:'#34d399', borderWidth:1.2, pointRadius:0, yAxisID:'y1'},
+    {label:'Cân bằng 1,0', data:base.map(()=>1), borderColor:'rgba(148,163,184,0.5)', borderDash:[4,4], borderWidth:1, pointRadius:0}
+  ]}, options:baseOpts({plugins:{tooltip:{filter:it=>it.raw!=null, callbacks:{label:ctx=>ctx.dataset.yAxisID==='y1'?`OI: ${ctx.raw>0?'+':''}${ctx.raw.toFixed(2)}%`:`${ctx.dataset.label}: ${ctx.raw.toFixed(2)}`}}},
+    scales:{y:{position:'right'}, y1:{position:'left', grid:{display:false}, ticks:{callback:v=>v+'%'}}}})});
+
+  const txt=[];
+  if(oiChg!=null && pxChg!=null){
+    const flat=Math.abs(oiChg)<0.01, up=pxChg>0;
+    txt.push(flat ? `OI gần như đi ngang (${fmtPct(oiChg,1)}), giá ${fmtPct(pxChg,1)}: không có dòng tiền đòn bẩy mới đáng kể.`
+      : oiChg>0 ? (up ? `Giá tăng ${fmtPct(pxChg,1)} và OI tăng ${fmtPct(oiChg,1)}: tiền mới vào theo chiều tăng, xu hướng tăng đang được ủng hộ.`
+                      : `Giá giảm ${fmtPct(pxChg,1)} trong khi OI tăng ${fmtPct(oiChg,1)}: Short mới đang mở thêm, áp lực giảm là thật.`)
+                : (up ? `Giá tăng ${fmtPct(pxChg,1)} nhưng OI giảm ${fmtPct(oiChg,1)}: chủ yếu là Short đóng lệnh, đà tăng có thể không bền.`
+                      : `Giá giảm ${fmtPct(pxChg,1)} và OI giảm ${fmtPct(oiChg,1)}: Long đang cắt lỗ/thoát, áp lực bán có thể sắp cạn.`));
+  }
+  if(fr!=null){
+    if(fr>=0.0005) txt.push(`<span class="text-amber-400">Funding ${(fr*100).toFixed(3)}%/kỳ là cao: phe Long đang trả đắt để giữ lệnh, dễ có cú xả.</span>`);
+    else if(fr<0) txt.push(`Funding âm (${(fr*100).toFixed(4)}%): phe Short đang trả phí, thị trường nghiêng bi quan, dễ bị ép short.`);
+  }
+  if(A){
+    if(A.long>=0.70) txt.push(`<span class="text-amber-400">${(A.long*100).toFixed(0)}% tài khoản đang long: đám đông nghiêng hẳn về một phía, dễ có cú quét long nếu giá giảm.</span>`);
+    else if(A.long<=0.30) txt.push(`<span class="text-amber-400">Chỉ ${(A.long*100).toFixed(0)}% tài khoản long: phe short đông, dễ có cú ép short nếu giá tăng.</span>`);
+    else txt.push(`${(A.long*100).toFixed(0)}% tài khoản đang long, chưa đến mức lệch cực đoan (≥ 70% hoặc ≤ 30%).`);
+  }
+  if(A && T && (A.ratio-1)*(T.ratio-1)<0)
+    txt.push(`Top trader đang ${T.ratio>1?'nghiêng long':'nghiêng short'}, ngược với số đông, nên theo dõi phía top trader.`);
+  if(acct && acct.length>1){
+    const d=A.long-acct[0].long;
+    if(Math.abs(d)>=0.03) txt.push(`Trong ${acct.length} kỳ ${period} gần nhất, tỷ lệ tài khoản long ${d>0?'tăng':'giảm'} ${(Math.abs(d)*100).toFixed(1)} điểm %.`);
+  }
+  $('lsNote').innerHTML=txt.map(t=>`<div>${t}</div>`).join('');
+  notes.push('Long/Short, OI &amp; funding: '+txt.map(t=>t.replace(/<[^>]+>/g,'')).join(' '));
+  return {A, T, K, O};
+}
+
+/* ===================== THANH LÝ TRỰC TIẾP ===================== */
+let liqWs=null, liqPair=null, liqRows=[], liqTot={long:0, short:0}, liqSince=0;
+function startLiqStream(pair){
+  if(liqPair===pair && liqWs && liqWs.readyState<=1) return;
+  if(liqWs){ liqWs.onclose=null; liqWs.close(); liqWs=null; }
+  if(liqPair!==pair){ liqPair=pair; liqRows=[]; liqTot={long:0, short:0}; liqSince=Date.now(); }
+  if(typeof WebSocket==='undefined') return;
+  const ws=new WebSocket(`wss://fstream.binance.com/ws/${pair.toLowerCase()}@forceOrder`);
+  liqWs=ws;
+  $('liqStatus').textContent='· đang kết nối…';
+  ws.onopen=()=>{ if(liqWs!==ws) return; $('liqStatus').textContent='· đang nghe '+pair; renderLiq(); };
+  ws.onmessage=e=>{
+    try{
+      const o=JSON.parse(e.data).o, px=+o.ap||+o.p, usd=px*(+o.z||+o.q);
+      // Lệnh SELL cưỡng bức nghĩa là một vị thế Long bị thanh lý, và ngược lại.
+      const side=o.S==='SELL'?'long':'short';
+      liqTot[side]+=usd; liqRows.unshift({t:+o.T, side, px, usd});
+      if(liqRows.length>50) liqRows.pop();
+      renderLiq();
+    }catch(_){ /* bỏ qua gói tin lạ */ }
+  };
+  ws.onclose=()=>{
+    if(liqWs!==ws) return;
+    $('liqStatus').textContent='· mất kết nối, thử lại sau 5 giây';
+    setTimeout(()=>{ if(liqWs===ws){ liqWs=null; startLiqStream(pair); } }, 5000);
+  };
+}
+function renderLiq(){
+  const mins=Math.max(1, Math.round((Date.now()-liqSince)/60000)), L=liqTot.long, S=liqTot.short;
+  let lead='';
+  if(L+S>0){
+    const r=L/(L+S);
+    lead = r>=0.7 ? ' → chủ yếu Long bị quét (giá đang bị đạp xuống)' : r<=0.3 ? ' → chủ yếu Short bị quét (giá đang bị đẩy lên)' : ' → hai phía bị quét gần ngang nhau';
+  }
+  $('liqSum').innerHTML=`Trong ${mins} phút qua: <span class="text-rose-400">Long bị thanh lý ${fmtUsd(L)}</span> · <span class="text-emerald-400">Short bị thanh lý ${fmtUsd(S)}</span> USDT<span class="text-slate-400">${lead}</span>`;
+  $('liqBody').innerHTML = liqRows.length ? liqRows.map(x=>`<tr><td class="text-slate-400 whitespace-nowrap">${new Date(x.t).toLocaleTimeString('vi-VN')}</td>
+      <td class="${x.side==='long'?'text-rose-400':'text-emerald-400'}">${x.side==='long'?'Long bị thanh lý':'Short bị thanh lý'}</td>
+      <td>${fmtP(x.px)}</td><td class="text-right font-semibold">${fmtUsd(x.usd)} USDT</td></tr>`).join('')
+    : '<tr><td class="text-slate-500 py-2">Chưa có lệnh thanh lý nào kể từ lúc mở. Binance chỉ đẩy lệnh lớn nhất trong mỗi giây, nên đây là các lệnh tiêu biểu chứ không phải toàn bộ.</td></tr>';
+}
+
+/* ===================== NHẬT KÝ VÙNG LỆNH & L/S ===================== */
+// Sổ lệnh và L/S không có lịch sử dài, nên app tự ghi lại mỗi lần phân tích để sau
+// này kiểm chứng xem chúng có thực sự báo trước được giá hay không.
+const OF_KEY='csl.ofHistory.v1';
+function ofHistLoad(){ try{ return JSON.parse(localStorage.getItem(OF_KEY))||[]; }catch(e){ return []; } }
+function ofHistRecord(s){
+  const h=ofHistLoad();
+  const last=h.findLast(x=>x.sym===s.sym);
+  if(last && s.t-last.t<15*60000) return;
+  h.push(s);
+  while(h.length>5000) h.shift();
+  try{ localStorage.setItem(OF_KEY, JSON.stringify(h)); }catch(e){ /* hết dung lượng */ }
+}
+function priceAt(C,t){
+  if(t>Date.now()) return null;
+  if(t>C[C.length-1].t) return C[C.length-1].c;
+  let lo=0, hi=C.length-1;
+  while(lo<hi){ const m=(lo+hi)>>1; if(C[m].t<t) lo=m+1; else hi=m; }
+  return C[lo].o;
+}
+function pearson(xs, ys){
+  const n=xs.length; if(n<3) return null;
+  const mx=xs.reduce((a,b)=>a+b,0)/n, my=ys.reduce((a,b)=>a+b,0)/n;
+  let sxy=0, sxx=0, syy=0;
+  for(let i=0;i<n;i++){ const dx=xs[i]-mx, dy=ys[i]-my; sxy+=dx*dy; sxx+=dx*dx; syy+=dy*dy; }
+  return sxx>0 && syy>0 ? sxy/Math.sqrt(sxx*syy) : null;
+}
+function renderOfHist(sym, C, interval){
+  const all=ofHistLoad(), mine=all.filter(x=>x.sym===sym);
+  const H=4*INTERVAL_MS[interval], MIN=20;
+  mine.sort((a,b)=>a.t-b.t);
+  // Các mẫu cách nhau 15 phút nhưng cửa sổ là 4 nến, nên mẫu sát nhau gần như trùng
+  // kết quả. Chỉ giữ một mẫu mỗi cửa sổ để số mẫu phản ánh số quan sát độc lập.
+  const done=[]; let lastT=-Infinity;
+  for(const x of mine){
+    if(x.t<C[0].t || x.t<lastT+H) continue;
+    const p=priceAt(C, x.t+H);
+    if(p==null) continue;
+    done.push({...x, fwd:p/x.price-1}); lastT=x.t;
+  }
+  const since=mine.length?new Date(mine[0].t).toLocaleDateString('vi-VN'):null;
+  let html=`<div class="text-slate-400">${sym}: ${mine.length} mẫu${since?` từ ${since}`:''} (tối đa 1 mẫu / 15 phút) · toàn bộ nhật ký ${all.length} mẫu.</div>`;
+  if(done.length<MIN){
+    html+=`<div class="text-slate-500">Cần ít nhất ${MIN} mẫu độc lập (cách nhau ≥ 4 nến ${interval}, và đã qua 4 nến) để chấm điểm, hiện có ${done.length}. Bật "Tự động làm mới" hoặc quay lại phân tích thường xuyên để tích luỹ.</div>`;
+  } else {
+    const imb=done.filter(x=>x.imb!=null), strong=imb.filter(x=>Math.abs(x.imb)>=0.1);
+    const hit=strong.length?strong.filter(x=>Math.sign(x.imb)===Math.sign(x.fwd)).length/strong.length:null;
+    const cI=pearson(imb.map(x=>x.imb), imb.map(x=>x.fwd));
+    const ls=done.filter(x=>x.long!=null), cL=pearson(ls.map(x=>x.long), ls.map(x=>x.fwd));
+    const crowd=ls.filter(x=>x.long>=0.7), crowdAvg=crowd.length?crowd.reduce((a,x)=>a+x.fwd,0)/crowd.length:null;
+    const verdict=c=>c==null?'–':Math.abs(c)<0.1?'gần như không có tác dụng':c>0?'cùng chiều':'ngược chiều';
+    html+=`<div>Mất cân bằng sổ lệnh → giá sau 4 nến: tương quan <b>${cI==null?'–':cI.toFixed(2)}</b> (${verdict(cI)})${hit!=null?`, đoán đúng chiều <b class="${hit>=0.55?'text-emerald-400':hit<=0.45?'text-rose-400':''}">${(hit*100).toFixed(0)}%</b> trên ${strong.length} lần lệch ≥ 10%`:''}.</div>
+      <div>Tỷ lệ tài khoản long → giá sau 4 nến: tương quan <b>${cL==null?'–':cL.toFixed(2)}</b> (${verdict(cL)}; ngược chiều nghĩa là đi ngược đám đông có lợi)${crowdAvg!=null?`. Khi ≥ 70% long, giá trung bình sau đó <b class="${pctCls(crowdAvg)}">${fmtPct(crowdAvg)}</b> (${crowd.length} mẫu)`:''}.</div>
+      <div class="text-slate-500">Dựa trên ${done.length} mẫu; dưới khoảng 100 mẫu thì kết quả còn nhiễu nhiều.</div>`;
+  }
+  $('ofHist').innerHTML=html;
+}
+function ofHistExport(){
+  const h=ofHistLoad(); if(!h.length) return;
+  const cols=['t','sym','price','imb','long','top','taker','oi','fund'];
+  const csv=[cols.join(','), ...h.map(x=>cols.map(k=>k==='t'?new Date(x.t).toISOString():(x[k]??'')).join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='orderflow-history.csv'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+
+/* ===================== PER-SIGNAL FORENSICS ===================== */
+// Replays each of the last 5 signals forward on its own. A buy is scored on what
+// the position actually did; a sell is scored on what price did after you left,
+// which is the only honest test of exit logic.
+function renderForensics(C,I,P,sig,interval){
+  const el=$('forensics');
+  if(!sig.length){ el.innerHTML='<div class="text-sm text-slate-500">Không có tín hiệu nào trong khoảng này.</div>'; return; }
+  const sm=new Map(sig.map(s=>[s.i,s])), lastC=C[C.length-1].c;
+  const isFlipSignal=(i,dir)=>{ const s=sm.get(i); return !!s && (dir>0 ? s.type==='sell' : s.type==='buy'); };
+  const lev=Math.max(1,P.leverage||1), allowShort=P.side!=='long';
+  const row=(k,v,cls='')=>`<div class="flex justify-between gap-2 py-1 border-b border-slate-800/50"><span class="text-slate-400">${k}</span><span class="font-semibold ${cls} text-right">${v}</span></div>`;
+  const shell=(s,badge,body,note)=>`
+    <div class="bg-slate-800/40 rounded-xl p-3 text-xs">
+      <div class="flex items-center justify-between mb-2">
+        <span class="${s.type==='buy'?'text-emerald-400':'text-rose-400'} font-bold">${s.type==='buy'?'▲ LONG':'▼ SHORT'}</span>
+        <span class="text-slate-500">${fmtT(C[s.i].t,interval)}</span>
+      </div>
+      <div class="mb-2">${badge}</div>
+      ${body}
+      <p class="text-slate-400 mt-2 leading-snug">${note}</p>
+    </div>`;
+
+  el.innerHTML=sig.slice(-5).reverse().map(s=>{
+    const fill=s.i+1;
+    if(fill>=C.length){
+      return shell(s,`<span class="px-2 py-0.5 rounded bg-sky-900/50 text-sky-300">Quá mới</span>`,
+        row('Giá tín hiệu',fmtP(s.price)),
+        'Xuất hiện ở cây nến mới nhất nên chưa có giá mở cửa kế tiếp để khớp lệnh.');
+    }
+
+    const dir = s.type==='buy' ? 1 : -1;
+    if(dir>0 || allowShort){
+      const pos=runPosition(C,I,P,fill,dir,isFlipSignal);
+      const blendPx=pos.legs.reduce((a,L)=>a+L.frac*L.px,0)+pos.left*lastC;
+      const lastIdx=pos.legs.length?pos.legs[pos.legs.length-1].idx:C.length-1;
+      const pnl=posPnl(pos.entry, blendPx, dir, fundCost(I,P,fill,lastIdx,dir), P)*lev;
+      const rMul=pos.risk>0 ? dir*(blendPx-pos.entry)/pos.risk : null;
+      const outcome=pos.legs.length===0 ? 'Vẫn đang mở'
+        : (pos.left>0 ? pos.legs.map(l=>l.why).join(' + ')+' · phần còn lại đang mở'
+                      : pos.legs.map(l=>l.why).join(' → '));
+      const good=pnl>0;
+      const badge=`<span class="px-2 py-0.5 rounded ${good?'bg-emerald-900/50 text-emerald-300':'bg-rose-900/50 text-rose-300'}">${outcome}</span>`;
+      const body=
+        row('Giá vào (mở cửa nến sau)',`${fmtP(pos.entry)}${lev>1?` · ${lev}x`:''}`)+
+        row('Cắt lỗ',pos.stop!=null?`${fmtP(pos.stop)} (${fmtPct(dir*(pos.stop/pos.entry-1))})`:'không có','text-rose-400')+
+        row('Mục tiêu',pos.target!=null?`${fmtP(pos.target)} (${P.scaleR}R)`:'không có','text-emerald-400')+
+        row('Kết quả',`${fmtPct(pnl)}${rMul!=null?` · ${rMul>=0?'+':''}${rMul.toFixed(2)}R`:''}`,pctCls(pnl))+
+        row('Tốt nhất / tệ nhất',`<span class="text-emerald-400">${fmtPct(pos.mfe)}</span> / <span class="text-rose-400">${fmtPct(pos.mae)}</span>`)+
+        row('Số nến nắm giữ',String(lastIdx-fill));
+      // MFE cao hơn hẳn kết quả thực tế nghĩa là lỗi ở điểm thoát, không phải điểm vào.
+      let note='';
+      if(pos.mfe>0.02 && pnl<pos.mfe*0.4) note=`Đã chạy tới ${fmtPct(pos.mfe)} nhưng chỉ giữ được ${fmtPct(pnl)} — vấn đề nằm ở điểm thoát quá chậm, không phải điểm vào.`;
+      else if(pos.risk>0 && pos.mae<-0.8*(pos.risk/pos.entry) && pnl>0) note='Suýt bị quét cắt lỗ trước khi có lãi — mức cắt lỗ gần như đã chặt hết mức có thể.';
+      else if(pnl<=0 && pos.mfe<0.005) note='Chưa bao giờ có lãi. Điểm vào sai, không phải điểm thoát.';
+      else note=good?'Lệnh sạch.':'Lỗ đúng bằng mức đã định trước.';
+      return shell(s,badge,body,note);
+    }
+
+    // Sell: grade the exit by what price did afterwards.
+    const px=C[fill].o;
+    const fwd=n=>C[Math.min(fill+n,C.length-1)].c/px-1;
+    const h=[1,5,10,20].filter(n=>fill+n<=C.length-1);
+    const horizon=h.length?h[h.length-1]:0, after=horizon?fwd(horizon):0;
+    const dodged=after<0;
+    const badge=`<span class="px-2 py-0.5 rounded ${dodged?'bg-emerald-900/50 text-emerald-300':'bg-amber-900/50 text-amber-300'}">${horizon?(dodged?'Thoát tốt':'Thoát sớm, mất lợi nhuận'):'Quá mới để đánh giá'}</span>`;
+    const body=row('Giá thoát (mở cửa nến sau)',fmtP(px))+
+      (h.length?h.map(n=>row(`Sau ${n} nến`,fmtPct(fwd(n)),pctCls(-fwd(n)))).join('')
+               :row('Số nến đã qua',String(C.length-1-fill)));
+    const mag=(Math.abs(after)*100).toFixed(2)+'%';
+    const note=!horizon?'Chưa đủ số nến sau tín hiệu này để đánh giá.'
+      :dodged?`Giá giảm ${mag} trong ${horizon} nến tiếp theo — thoát ở đây đã tránh được mức giảm đó.`
+             :`Giá tăng ${mag} trong ${horizon} nến tiếp theo — thoát lệnh ở đây là quá sớm.`;
+    return shell(s,badge,body,note);
+  }).join('');
+}
+
+function renderPlan(sc, price, a, lv, P){
   const s1=lv.sup[0]?.v, r1=lv.res[0]?.v;
   const row=(k,v,cls='')=>`<div class="flex justify-between py-1.5 border-b border-slate-800/60"><span class="text-slate-400">${k}</span><span class="font-semibold ${cls}">${v}</span></div>`;
   let html='';
+  const lev=Math.max(1,P.leverage||1);
+  // Dòng cảnh báo rủi ro thanh lý: ở đòn bẩy L, giá đi ngược 100/L phần trăm là
+  // mất sạch vốn — và sàn cắt bạn trước mốc đó vì còn ký quỹ duy trì.
+  const liqRow = lev>1
+    ? row('⚠️ Giá thanh lý (ước tính)', `${fmtP(price*(1 - (sc.s>=25?1:-1)/lev))} · đi ngược ${(100/lev).toFixed(1)}% là cháy`, 'text-amber-400')
+    : '';
+
   if(sc.s>=25){
-    const sl=Math.min(price-2*a, s1? s1*0.995 : Infinity);
+    // Dùng chung helper với backtest, nên kế hoạch không thể quảng cáo một mức
+    // cắt lỗ mà các chỉ số KPI chưa từng kiểm chứng.
+    const base=stopPrice(price, a, P, 1) ?? price-2*a;
+    const sl=Math.min(base, s1? s1*0.995 : Infinity);
     const tp1=r1 && r1>price+0.5*a ? r1 : price+2*a, tp2=price+4*a;
     const rr=(tp1-price)/(price-sl);
-    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-emerald-900/40 text-emerald-300 font-semibold">Bullish setup – potential BUY zone</div>`;
-    html+=row('Entry (current)',fmtP(price))+row('Stop-loss',`${fmtP(sl)} (${fmtPct(sl/price-1)})`,'text-rose-400')
-        +row('Target 1',`${fmtP(tp1)} (${fmtPct(tp1/price-1)})`,'text-emerald-400')+row('Target 2',`${fmtP(tp2)} (${fmtPct(tp2/price-1)})`,'text-emerald-400')
-        +row('Risk : Reward (T1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400');
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-emerald-900/40 text-emerald-300 font-semibold">Thiết lập tăng giá – vùng vào LONG${lev>1?` ${lev}x`:''}</div>`;
+    html+=row('Điểm vào (giá hiện tại)',fmtP(price))+row('Cắt lỗ',`${fmtP(sl)} (${fmtPct(sl/price-1)})`,'text-rose-400')
+        +row('Mục tiêu 1',`${fmtP(tp1)} (${fmtPct(tp1/price-1)})`,'text-emerald-400')+row('Mục tiêu 2',`${fmtP(tp2)} (${fmtPct(tp2/price-1)})`,'text-emerald-400')
+        +row('Rủi ro : Lợi nhuận (MT1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400')+liqRow;
+  } else if(sc.s<=-25 && P.side!=='long'){
+    // Kế hoạch SHORT đối xứng: cắt lỗ nằm TRÊN giá vào, mục tiêu nằm DƯỚI.
+    const base=stopPrice(price, a, P, -1) ?? price+2*a;
+    const sl=Math.max(base, r1? r1*1.005 : -Infinity);
+    const tp1=s1 && s1<price-0.5*a ? s1 : price-2*a, tp2=price-4*a;
+    const rr=(price-tp1)/(sl-price);
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-rose-900/40 text-rose-300 font-semibold">Thiết lập giảm giá – vùng vào SHORT${lev>1?` ${lev}x`:''}</div>`;
+    html+=row('Điểm vào (giá hiện tại)',fmtP(price))+row('Cắt lỗ',`${fmtP(sl)} (${fmtPct(1-sl/price)})`,'text-rose-400')
+        +row('Mục tiêu 1',`${fmtP(tp1)} (${fmtPct(1-tp1/price)})`,'text-emerald-400')+row('Mục tiêu 2',`${fmtP(tp2)} (${fmtPct(1-tp2/price)})`,'text-emerald-400')
+        +row('Rủi ro : Lợi nhuận (MT1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400')+liqRow
+        +row('Funding','Vị thế SHORT NHẬN funding khi funding dương','text-emerald-400');
   } else if(sc.s<=-25){
     const inval=r1 || price+2*a;
-    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-rose-900/40 text-rose-300 font-semibold">Bearish setup – consider SELL / take profit</div>`;
-    html+=row('Exit / sell zone (current)',fmtP(price))+row('Re-entry watch zone',s1?fmtP(s1):fmtP(price-2*a),'text-emerald-400')
-        +row('Deeper support',lv.sup[1]?fmtP(lv.sup[1].v):fmtP(price-4*a),'text-emerald-400')
-        +row('Bearish view invalid above',fmtP(inval),'text-rose-400');
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-rose-900/40 text-rose-300 font-semibold">Thiết lập giảm giá – chỉ Long nên chỉ còn thoát / chốt lời</div>`;
+    html+=row('Vùng thoát / bán (hiện tại)',fmtP(price))+row('Vùng canh mua lại',s1?fmtP(s1):fmtP(price-2*a),'text-emerald-400')
+        +row('Hỗ trợ sâu hơn',lv.sup[1]?fmtP(lv.sup[1].v):fmtP(price-4*a),'text-emerald-400')
+        +row('Kịch bản giảm bị phá vỡ nếu vượt',fmtP(inval),'text-rose-400')
+        +row('Bật Long + Short để','biến thiết lập này thành lệnh SHORT','text-sky-400');
   } else {
-    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-slate-800 text-slate-200 font-semibold">Neutral – wait for confirmation</div>`;
-    html+=row('Buy trigger (breakout above)',r1?fmtP(r1):fmtP(price+a),'text-emerald-400')
-        +row('Sell trigger (breakdown below)',s1?fmtP(s1):fmtP(price-a),'text-rose-400')
-        +row('Current price',fmtP(price));
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-slate-800 text-slate-200 font-semibold">Trung lập – chờ tín hiệu xác nhận</div>`;
+    html+=row('Kích hoạt mua (phá lên trên)',r1?fmtP(r1):fmtP(price+a),'text-emerald-400')
+        +row('Kích hoạt bán (thủng xuống dưới)',s1?fmtP(s1):fmtP(price-a),'text-rose-400')
+        +row('Giá hiện tại',fmtP(price));
   }
-  html+=row('ATR (14) volatility',`${fmtP(a)} (${(a/price*100).toFixed(2)}%)`);
+  html+=row('Biến động ATR (14)',`${fmtP(a)} (${(a/price*100).toFixed(2)}%)`);
   html+=`<div class="mt-3 grid grid-cols-2 gap-3 text-xs">
-    <div><div class="text-slate-400 mb-1">Resistance</div>${lv.res.map(l=>`<div class="text-rose-300">${fmtP(l.v)} <span class="text-slate-500">(${fmtPct(l.v/price-1,1)})</span></div>`).join('')||'<div class="text-slate-500">None found</div>'}</div>
-    <div><div class="text-slate-400 mb-1">Support</div>${lv.sup.map(l=>`<div class="text-emerald-300">${fmtP(l.v)} <span class="text-slate-500">(${fmtPct(l.v/price-1,1)})</span></div>`).join('')||'<div class="text-slate-500">None found</div>'}</div>
+    <div><div class="text-slate-400 mb-1">Kháng cự</div>${lv.res.map(l=>`<div class="text-rose-300">${fmtP(l.v)} <span class="text-slate-500">(${fmtPct(l.v/price-1,1)})</span></div>`).join('')||'<div class="text-slate-500">Không tìm thấy</div>'}</div>
+    <div><div class="text-slate-400 mb-1">Hỗ trợ</div>${lv.sup.map(l=>`<div class="text-emerald-300">${fmtP(l.v)} <span class="text-slate-500">(${fmtPct(l.v/price-1,1)})</span></div>`).join('')||'<div class="text-slate-500">Không tìm thấy</div>'}</div>
   </div>
-  <p class="text-xs text-slate-500 mt-3">Tip: risk no more than 1–2% of your capital per trade (position size = risk $ ÷ distance to stop).</p>`;
+  <p class="text-xs text-slate-500 mt-3">Lưu ý: mỗi lệnh chỉ nên mạo hiểm 1–2% vốn (khối lượng = số tiền chấp nhận mất ÷ khoảng cách tới cắt lỗ).</p>`;
   $('plan').innerHTML=html;
 }
 
-function renderBacktest(C, bt, labels, interval){
+function renderBacktest(C, bt, labels, interval, P, I){
   const k=(t,v,cls='')=>`<div class="bg-slate-800/60 rounded-xl p-3"><div class="kpi-t">${t}</div><div class="text-lg font-bold mt-1 ${cls}">${v}</div></div>`;
   const edge=bt.ret-bt.bhRet;
+  const lev=Math.max(1,P.leverage||1);
+  const died=bt.trades.some(t=>t.why==='💀 THANH LÝ');
+  $('btMode').innerHTML =
+    `(${P.side==='long'?'chỉ Long':'Long + Short'}${lev>1?` · <b class="text-amber-400">${lev}x</b>`:' · 1x'}` +
+    ` · ${P.riskPct>0?`rủi ro ${P.riskPct}%/lệnh`:'<span class="text-amber-400">toàn bộ vốn mỗi lệnh</span>'}` +
+    ` · funding ${I&&I.fundReal?'<span class="text-emerald-400">thật</span>':`ước lượng ${P.funding}%`}` +
+    ` · phí ${P.fee}% + trượt ${P.slip||0}% · vốn ban đầu $1.000)` +
+    (died?` <span class="text-rose-400 font-bold">💀 TÀI KHOẢN ĐÃ BỊ THANH LÝ</span>`:'');
   $('btKpis').innerHTML=
-    k('Strategy return',fmtPct(bt.ret),pctCls(bt.ret))+
-    k('Buy & hold',fmtPct(bt.bhRet),pctCls(bt.bhRet))+
-    k('Edge vs hold',fmtPct(edge),pctCls(edge))+
-    k('Win rate',bt.n?(bt.winRate*100).toFixed(0)+'%':'–',bt.winRate>=0.5?'text-emerald-400':'text-amber-400')+
-    k('Closed trades',bt.n)+
-    k('Max drawdown',bt.mdd?'-'+(bt.mdd*100).toFixed(1)+'%':'0%','text-rose-400');
-  $('btNote').textContent=`Profit factor: ${bt.pf===Infinity?'∞':bt.pf.toFixed(2)} · Final equity: $${bt.final.toFixed(2)}${bt.open?' · position currently OPEN':''}`;
+    k('Lợi nhuận chiến lược',fmtPct(bt.ret),pctCls(bt.ret))+
+    k('Mua và giữ',fmtPct(bt.bhRet),pctCls(bt.bhRet))+
+    k('Chênh lệch so với mua giữ',fmtPct(edge),pctCls(edge))+
+    k('Tỷ lệ thắng',bt.n?(bt.winRate*100).toFixed(0)+'%':'–',bt.winRate>=0.5?'text-emerald-400':'text-amber-400')+
+    k('Số lệnh đã đóng',bt.n)+
+    k('Sụt giảm tối đa',bt.mdd?'-'+(bt.mdd*100).toFixed(1)+'%':'0%','text-rose-400');
+  // "0,00" trên mẫu rỗng dễ bị hiểu là thảm hoạ, trong khi thực ra là "chưa có dữ liệu".
+  const pfTxt = bt.n===0 ? '–' : bt.pf===Infinity ? (bt.n>=6?'∞':`∞ (chỉ ${bt.n} lệnh)`) : bt.pf.toFixed(2);
+  $('btNote').textContent=`Hệ số lợi nhuận: ${pfTxt} · Vốn cuối kỳ: $${bt.final.toFixed(2)}${bt.open?' · đang còn lệnh MỞ':''}`;
+  if(STATE.small){
+    const w=document.createElement('span'); w.className='text-amber-400';
+    w.textContent=` · Chỉ ${STATE.view} nến: backtest có rất ít lệnh nên không có ý nghĩa thống kê.`;
+    $('btNote').appendChild(w);
+  }
+  const mc=monteCarlo(bt);
+  $('btMc').innerHTML = !mc
+    ? `<span class="text-slate-500">Cần ít nhất 5 lệnh đã đóng để chạy Monte Carlo.</span>`
+    : `<div class="text-xs uppercase tracking-wide text-slate-500 mb-2">🎲 Monte Carlo — ${mc.runs} lần xáo trộn thứ tự ${mc.n} lệnh</div>
+       <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+         ${k('Xấu (bách phân vị 5)',fmtPct(mc.p5),pctCls(mc.p5))}
+         ${k('Trung vị',fmtPct(mc.p50),pctCls(mc.p50))}
+         ${k('Tốt (bách phân vị 95)',fmtPct(mc.p95),pctCls(mc.p95))}
+         ${k('Xác suất có lãi',(mc.pPos*100).toFixed(0)+'%',mc.pPos>=0.5?'text-emerald-400':'text-rose-400')}
+         ${k('Xác suất mất >50% vốn',(mc.ruin*100).toFixed(0)+'%',mc.ruin>0.05?'text-rose-400':'text-slate-200')}
+       </div>
+       <p class="text-xs text-slate-500 mt-2">Cùng bộ lệnh đó, chỉ đổi thứ tự xảy ra, kết quả nằm trong dải
+       <b>${fmtPct(mc.p5)} … ${fmtPct(mc.p95)}</b>. Sụt giảm tối đa ở bách phân vị 95 là
+       <b class="text-rose-400">-${(mc.ddP95*100).toFixed(1)}%</b>. Nếu dải này vắt qua 0 thì con số
+       ${fmtPct(bt.ret)} ở trên chủ yếu là may rủi, không phải lợi thế.</p>`;
   mkChart('cEq',{type:'line', data:{labels, datasets:[
-    {label:'Strategy equity', data:bt.eq, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.08)', fill:true, borderWidth:1.5, pointRadius:0},
-    {label:'Buy & hold', data:bt.bh, borderColor:'#64748b', borderDash:[4,4], borderWidth:1.2, pointRadius:0}
+    {label:'Vốn theo chiến lược', data:bt.eq, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.08)', fill:true, borderWidth:1.5, pointRadius:0},
+    {label:'Mua và giữ', data:bt.bh, borderColor:'#64748b', borderDash:[4,4], borderWidth:1.2, pointRadius:0}
   ]}, options:baseOpts({scales:{y:{position:'right', ticks:{callback:v=>'$'+Math.round(v)}}}})});
+  const dirTag=d=> d>0 ? '<span class="text-emerald-400 font-semibold">▲ Long</span>'
+                 : d<0 ? '<span class="text-rose-400 font-semibold">▼ Short</span>'
+                       : '<span class="text-amber-400 font-semibold">💀</span>';
   $('trades').innerHTML = bt.trades.length ? bt.trades.slice().reverse().map((t,idx)=>`<tr>
-    <td class="text-slate-500">${bt.trades.length-idx}</td>
+    <td class="text-slate-500">${bt.trades.length-idx}</td><td class="whitespace-nowrap">${dirTag(t.dir)}</td>
     <td class="whitespace-nowrap">${fmtT(C[t.ei].t,interval)}</td><td>${fmtP(t.entry)}</td>
-    <td class="whitespace-nowrap">${t.xi!=null?fmtT(C[t.xi].t,interval):'<span class="text-sky-400">open</span>'}</td><td>${fmtP(t.exit)}</td>
+    <td class="whitespace-nowrap">${t.xi!=null?fmtT(C[t.xi].t,interval):'<span class="text-sky-400">đang mở</span>'}</td><td>${fmtP(t.exit)}</td>
     <td class="text-slate-300">${t.why}</td><td class="${pctCls(t.pnl)} font-semibold">${fmtPct(t.pnl)}</td></tr>`).join('')
-    : `<tr><td colspan="7" class="text-slate-500 text-center py-4">No trades in this window.</td></tr>`;
+    : `<tr><td colspan="8" class="text-slate-500 text-center py-4">Không có lệnh nào trong khoảng này.</td></tr>`;
 }
 
 /* ============================== SCANNER ============================== */
+async function fetchLongNow(sym, interval){
+  const pair=sym.endsWith('USDT')?sym:sym+'USDT', period=LS_PERIODS.has(interval)?interval:'1h';
+  try{
+    const r=await fetchWithTimeout(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${pair}&period=${period}&limit=1`, 8000);
+    if(!r.ok) return null;
+    const d=await r.json();
+    return Array.isArray(d) && d.length ? +d[d.length-1].longAccount : null;
+  }catch(e){ return null; }
+}
 async function scan(){
   const interval=$('interval').value, P=params();
-  $('scanBtn').disabled=true; $('scanBtn').textContent='Scanning…';
-  $('scanBody').innerHTML=`<tr><td colspan="9" class="text-slate-400 py-6 text-center">Scanning ${COINS.length} coins on ${interval}…</td></tr>`;
+  $('scanBtn').disabled=true; $('scanBtn').textContent='Đang quét…';
+  $('scanBody').innerHTML=`<tr><td colspan="10" class="text-slate-400 py-6 text-center">Đang quét ${COINS.length} đồng coin trên khung ${interval}…</td></tr>`;
   const res=await Promise.all(COINS.map(async sym=>{
     try{
       const {candles:C, live}=await fetchCandles(sym, interval, 300);
+      // Without this, a long EMA leaves emaS null and scoreAt silently drops the
+      // trend terms, ranking the table on a ±65 scale labelled as ±100.
+      if(C.length < P.slow+30) throw new Error(`cần ${P.slow+30} nến, chỉ có ${C.length}`);
       const I=compute(C,P); const n=C.length; const sc=scoreAt(n-1,C,I,P);
-      return {sym, live, price:C[n-1].c, chg:C[n-1].c/C[0].c-1, rsi:I.rsi[n-1], trend:C[n-1].c>I.emaS[n-1]?'up':'down', macd:I.macd.h[n-1], score:sc.s};
+      const long=await fetchLongNow(sym, interval);
+      return {sym, live, long, price:C[n-1].c, chg:C[n-1].c/C[0].c-1, rsi:I.rsi[n-1], trend:C[n-1].c>I.emaS[n-1]?'up':'down', macd:I.macd.h[n-1], score:sc.s};
     }catch(e){ return {sym, err:e.message}; }
   }));
   const ok=res.filter(r=>!r.err).sort((a,b)=>b.score-a.score);
@@ -667,13 +1762,14 @@ async function scan(){
     return `<tr class="hover:bg-slate-800/40">
       <td class="font-semibold">${r.sym}</td><td>${fmtP(r.price)}</td><td class="${pctCls(r.chg)}">${fmtPct(r.chg)}</td>
       <td class="${r.rsi<=P.os?'text-emerald-400':r.rsi>=P.ob?'text-rose-400':''}">${r.rsi.toFixed(1)}</td>
-      <td class="${r.trend==='up'?'text-emerald-400':'text-rose-400'}">${r.trend==='up'?'⬆ Up':'⬇ Down'}</td>
-      <td class="${r.macd>=0?'text-emerald-400':'text-rose-400'}">${r.macd>=0?'Bullish':'Bearish'}</td>
+      <td class="${r.trend==='up'?'text-emerald-400':'text-rose-400'}">${r.trend==='up'?'⬆ Tăng':'⬇ Giảm'}</td>
+      <td class="${r.macd>=0?'text-emerald-400':'text-rose-400'}">${r.macd>=0?'Tăng giá':'Giảm giá'}</td>
+      <td class="${r.long==null?'text-slate-500':r.long>=0.7||r.long<=0.3?'text-amber-400 font-semibold':''}" title="${r.long>=0.7?'Đám đông nghiêng long cực đoan':r.long!=null&&r.long<=0.3?'Đám đông nghiêng short cực đoan':''}">${r.long==null?'–':(r.long*100).toFixed(0)+'%'+(r.long>=0.7||r.long<=0.3?' ⚠':'')}</td>
       <td><div class="flex items-center gap-2"><div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="${r.score>=0?'bg-emerald-500':'bg-rose-500'} h-full" style="width:${Math.abs(r.score)}%"></div></div><span class="font-mono">${r.score>0?'+':''}${r.score}</span></div></td>
       <td class="${rl.c} font-semibold whitespace-nowrap">${rl.t}</td>
-      <td><button class="text-sky-400 hover:underline" onclick="openCoin('${r.sym}')">Analyze →</button></td></tr>`;
-  }).join('') + (demo?`<tr><td colspan="9" class="text-amber-400 text-xs py-3">⚠️ Some or all rows use simulated demo data because the live API was unreachable.</td></tr>`:'');
-  $('scanBtn').disabled=false; $('scanBtn').textContent='🛰️ Scan market';
+      <td><button class="text-sky-400 hover:underline" onclick="openCoin('${r.sym}')">Phân tích →</button></td></tr>`;
+  }).join('') + (demo?`<tr><td colspan="10" class="text-amber-400 text-xs py-3">⚠️ Một phần hoặc toàn bộ các dòng đang dùng dữ liệu mô phỏng vì không kết nối được API.</td></tr>`:'');
+  $('scanBtn').disabled=false; $('scanBtn').textContent='🛰️ Quét thị trường';
 }
 function openCoin(sym){ $('coin').value=sym; $('custom').value=''; showTab('analyze'); analyze(); }
 
@@ -683,9 +1779,16 @@ function showTab(t){
   ['analyze','scanner','guide'].forEach(x=>$('tab-'+x).classList.toggle('hidden', x!==t));
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-$('coin').innerHTML=COINS.map(c=>`<option value="${c}">${c} / USDT</option>`).join('');
+fillCoinSelect(null);
+loadSymbols().then(l=>{ if(l) fillCoinSelect(l); });
 $('runBtn').addEventListener('click', analyze);
 $('scanBtn').addEventListener('click', scan);
+$('ofExport').addEventListener('click', ofHistExport);
+$('ofClear').addEventListener('click', ()=>{
+  if(!confirm('Xoá toàn bộ nhật ký vùng lệnh và L/S đã lưu trên trình duyệt này?')) return;
+  localStorage.removeItem(OF_KEY);
+  if(STATE) renderOfHist(STATE.sym, STATE.C, STATE.interval);
+});
 ['coin','interval','limit','strategy'].forEach(id=>$(id).addEventListener('change', ()=>{ if(id==='coin') $('custom').value=''; analyze(); }));
 $('custom').addEventListener('keydown', e=>{ if(e.key==='Enter') analyze(); });
 $('auto').addEventListener('change', e=>{
@@ -693,6 +1796,9 @@ $('auto').addEventListener('change', e=>{
   if(e.target.checked) autoTimer=setInterval(analyze, 60000);
 });
 analyze();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>

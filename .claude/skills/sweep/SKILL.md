@@ -39,6 +39,11 @@ node .claude/skills/sweep/sweep.mjs --csv sweep.csv
 | `--limit` | `500` | Candles per series |
 | `--sort` | `ret` | `ret`, `edge`, `pf`, `win`, `dd` |
 | `--csv` | – | Also write results to a CSV |
+| `--mc` | `0` | Monte Carlo reshuffles per row; adds p5 / p95 / P(win) columns |
+| `--riskPct` | `0` | Risk per trade as % of equity; 0 = all-in (the old behaviour) |
+| `--realFunding` | `on` | Fetch historical funding from Binance USD-M; `off` uses the flat estimate |
+| `--maint` | `0.5` | Maintenance margin %, used by the liquidation floor |
+| `--slip` | `0.02` | Slippage % per side, charged on top of the fee |
 | `--fast --slow --rsi --os --ob --th --sl --tp --fee` | app defaults | Override Advanced parameters |
 
 ## Reading the output
@@ -57,9 +62,18 @@ The script flags its own results. Take those seriously:
 - **Infinite profit factor on a handful of trades** — no losses *yet*.
 - **Zero closed trades** — thresholds too tight, or the warmup ate the window.
 
+- **`--mc` says P(win) is under 50% on a positive row** — the headline return came
+  from the order the trades happened in, not from an edge. Reshuffle the same
+  trades and most orderings lose.
+
 A strategy that wins across every coin and timeframe is a bug report, not a
 discovery. When the sweep looks too good, hand it to the `indicator-math-reviewer`
 subagent before acting on it.
+
+**This sweep is in-sample by construction.** Every row is scored on the same bars
+you would tune against, so a good number here is necessary but not sufficient.
+Before changing a default, confirm it with `/walkforward`, which optimises and
+scores on disjoint windows.
 
 ## After changing the app
 

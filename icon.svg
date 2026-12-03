@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#020617"/>
+<rect x="155" y="190" width="10" height="200" fill="#34d399"/><rect x="135" y="240" width="50" height="110" rx="6" fill="#34d399"/>
+<rect x="251" y="150" width="10" height="220" fill="#fb7185"/><rect x="231" y="200" width="50" height="120" rx="6" fill="#fb7185"/>
+<rect x="347" y="110" width="10" height="210" fill="#34d399"/><rect x="327" y="140" width="50" height="120" rx="6" fill="#34d399"/>
+<polyline points="100,340 200,270 290,300 415,140" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
