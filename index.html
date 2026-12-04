@@ -950,9 +950,14 @@ function genSignals(strategy,C,I,P){
 // Initial stop for a long opened at `entry`. One helper so the backtest, the
 // trade plan and the per-signal forensics can never disagree. null = no stop.
 // dir = +1 mua (cắt lỗ nằm DƯỚI giá vào), -1 bán khống (cắt lỗ nằm TRÊN).
+// Mức giá thấp nhất cho cắt lỗ LONG / mục tiêu SHORT: ATR quá lớn so với giá có thể đẩy chúng xuống dưới 0.
+const PX_FLOOR=0.05;
+const floorPx=(px, entry)=>Math.max(px, entry*PX_FLOOR);
 function stopPrice(entry, atrV, P, dir=1){
-  if(P.stopMode==='atr') return (atrV>0 && P.atrMult>0) ? entry-dir*P.atrMult*atrV : null;
-  return P.sl>0 ? entry*(1-dir*P.sl/100) : null;
+  let v=null;
+  if(P.stopMode==='atr') v=(atrV>0 && P.atrMult>0) ? entry-dir*P.atrMult*atrV : null;
+  else v=P.sl>0 ? entry*(1-dir*P.sl/100) : null;
+  return v!=null && dir>0 ? floorPx(v, entry) : v;
 }
 
 // Chạy MỘT vị thế về phía trước từ nến khớp lệnh, áp dụng thang thoát lệnh theo
@@ -1027,7 +1032,7 @@ function runPosition(C,I,P,fillIdx,dir,isFlipSignal){
     }
   }
   return {entry, fillIdx, dir, stop:stop0, risk, legs, left, mfe, mae, exitIdx,
-          target: risk>0 && P.scaleR>0 ? entry+dir*P.scaleR*risk : null};
+          target: risk>0 && P.scaleR>0 ? (dir>0 ? entry+P.scaleR*risk : floorPx(entry-P.scaleR*risk, entry)) : null};
 }
 
 // Chi phí funding luỹ kế cho vị thế giữ từ nến a đến nến b. Dùng funding lịch sử
@@ -1688,28 +1693,39 @@ function renderPlan(sc, price, a, lv, P){
     ? row('⚠️ Giá thanh lý (ước tính)', `${fmtP(price*(1 - (sc.s>=25?1:-1)/lev))} · đi ngược ${(100/lev).toFixed(1)}% là cháy`, 'text-amber-400')
     : '';
 
+  const extremeVol = a>0 && a/price>0.25;
+  const volRow = extremeVol
+    ? row('⚠️ Biến động cực lớn', `ATR ≈ ${(a/price*100).toFixed(0)}% giá · mục tiêu/cắt lỗ theo ATR kém tin cậy`, 'text-amber-400')
+    : '';
+
   if(sc.s>=25){
     // Dùng chung helper với backtest, nên kế hoạch không thể quảng cáo một mức
     // cắt lỗ mà các chỉ số KPI chưa từng kiểm chứng.
-    const base=stopPrice(price, a, P, 1) ?? price-2*a;
+    const base=stopPrice(price, a, P, 1) ?? floorPx(price-2*a, price);
     const sl=Math.min(base, s1? s1*0.995 : Infinity);
     const tp1=r1 && r1>price+0.5*a ? r1 : price+2*a, tp2=price+4*a;
     const rr=(tp1-price)/(price-sl);
     html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-emerald-900/40 text-emerald-300 font-semibold">Thiết lập tăng giá – vùng vào LONG${lev>1?` ${lev}x`:''}</div>`;
     html+=row('Điểm vào (giá hiện tại)',fmtP(price))+row('Cắt lỗ',`${fmtP(sl)} (${fmtPct(sl/price-1)})`,'text-rose-400')
         +row('Mục tiêu 1',`${fmtP(tp1)} (${fmtPct(tp1/price-1)})`,'text-emerald-400')+row('Mục tiêu 2',`${fmtP(tp2)} (${fmtPct(tp2/price-1)})`,'text-emerald-400')
-        +row('Rủi ro : Lợi nhuận (MT1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400')+liqRow;
-  } else if(sc.s<=-25 && P.side!=='long'){
+        +row('Rủi ro : Lợi nhuận (MT1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400')+liqRow+volRow;
+  } else if(sc.s<=-25 && P.side!=='long' && !extremeVol){
     // Kế hoạch SHORT đối xứng: cắt lỗ nằm TRÊN giá vào, mục tiêu nằm DƯỚI.
     const base=stopPrice(price, a, P, -1) ?? price+2*a;
     const sl=Math.max(base, r1? r1*1.005 : -Infinity);
-    const tp1=s1 && s1<price-0.5*a ? s1 : price-2*a, tp2=price-4*a;
+    const tp1=s1 && s1<price-0.5*a ? s1 : floorPx(price-2*a, price), tp2=floorPx(price-4*a, price);
     const rr=(price-tp1)/(sl-price);
     html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-rose-900/40 text-rose-300 font-semibold">Thiết lập giảm giá – vùng vào SHORT${lev>1?` ${lev}x`:''}</div>`;
     html+=row('Điểm vào (giá hiện tại)',fmtP(price))+row('Cắt lỗ',`${fmtP(sl)} (${fmtPct(1-sl/price)})`,'text-rose-400')
         +row('Mục tiêu 1',`${fmtP(tp1)} (${fmtPct(1-tp1/price)})`,'text-emerald-400')+row('Mục tiêu 2',`${fmtP(tp2)} (${fmtPct(1-tp2/price)})`,'text-emerald-400')
-        +row('Rủi ro : Lợi nhuận (MT1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400')+liqRow
+        +row('Rủi ro : Lợi nhuận (MT1)',`1 : ${rr.toFixed(2)}`, rr>=1.5?'text-emerald-400':'text-amber-400')+liqRow+volRow
         +row('Funding','Vị thế SHORT NHẬN funding khi funding dương','text-emerald-400');
+  } else if(sc.s<=-25 && P.side!=='long'){
+    html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-amber-900/40 text-amber-300 font-semibold">Thiết lập giảm giá – KHÔNG khuyến nghị SHORT</div>`;
+    html+=row('Giá hiện tại',fmtP(price))
+        +row('⚠️ Biến động cực lớn',`ATR ≈ ${(a/price*100).toFixed(0)}% giá mỗi nến`,'text-amber-400')
+        +row('Lý do','cắt lỗ hợp lý sẽ nằm sau giá thanh lý','text-amber-400')
+        +row('Chờ','ATR hạ dưới 25% giá rồi xem lại','text-sky-400');
   } else if(sc.s<=-25){
     const inval=r1 || price+2*a;
     html+=`<div class="mb-2 px-3 py-2 rounded-lg bg-rose-900/40 text-rose-300 font-semibold">Thiết lập giảm giá – chỉ Long nên chỉ còn thoát / chốt lời</div>`;
