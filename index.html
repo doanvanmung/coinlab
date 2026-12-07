@@ -183,7 +183,7 @@
 
     <div class="mt-4 flex flex-wrap items-center gap-3">
       <button id="runBtn" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-5 py-2 rounded-lg">🔍 Phân tích</button>
-      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="auto" class="accent-sky-500" /> Tự động làm mới mỗi 60 giây</label>
+      <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="auto" class="accent-sky-500" checked /> Tự động làm mới mỗi 20 giây</label>
       <span id="status" class="text-sm text-slate-400"></span>
     </div>
   </section>
@@ -284,17 +284,12 @@
     </div>
 
     <div class="card">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h3 class="font-semibold">🔬 Backtest riêng 5 tín hiệu gần nhất</h3>
-        <span class="text-xs text-slate-500">Mỗi tín hiệu được chạy lại độc lập, dùng mức cắt lỗ và mục tiêu đúng tại cây nến đó</span>
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <h3 class="font-semibold">📜 Tín hiệu gần đây</h3>
+        <span class="text-xs text-slate-500">Mỗi tín hiệu được chạy lại độc lập · bấm vào dòng để xem chi tiết</span>
       </div>
-      <div id="forensics" class="grid md:grid-cols-2 xl:grid-cols-3 gap-3 mt-3"></div>
-    </div>
-
-    <div class="card">
-      <h3 class="font-semibold mb-3">📜 Tín hiệu gần đây</h3>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm"><thead><tr><th>Thời gian</th><th>Tín hiệu</th><th>Giá</th><th>Từ lúc có tín hiệu</th><th>Lý do</th></tr></thead><tbody id="sigLog"></tbody></table>
+        <table class="w-full text-sm"><thead><tr><th>Thời gian</th><th>Tín hiệu</th><th>Giá</th><th>Giá thoát</th><th>Lãi/Lỗ</th><th>Lý do</th></tr></thead><tbody id="sigLog"></tbody></table>
       </div>
     </div>
   </main>
@@ -329,7 +324,7 @@
         <li>Đọc phần <b>Khuyến nghị</b> và <b>Vì sao?</b> để hiểu tình trạng hiện tại.</li>
         <li>Xem <b>Backtest</b> – chiến lược từng thua lỗ trên đồng coin/khung thời gian này thì cần hết sức thận trọng.</li>
         <li>Dùng các mức trong <b>Kế hoạch giao dịch</b> (cắt lỗ &amp; mục tiêu theo ATR, hỗ trợ/kháng cự) để quản trị rủi ro.</li>
-        <li>Xem <b>Backtest riêng 5 tín hiệu gần nhất</b> để biết từng tín hiệu thực tế đã diễn ra ra sao — chỉ số “Tốt nhất / tệ nhất” cho biết vấn đề nằm ở điểm vào hay điểm thoát.</li>
+        <li>Bấm vào từng dòng trong <b>Tín hiệu gần đây</b> để xem tín hiệu đó thực tế đã diễn ra ra sao — chỉ số “Tốt nhất / tệ nhất” cho biết vấn đề nằm ở điểm vào hay điểm thoát.</li>
         <li>Dùng <b>Quét thị trường</b> để tìm đồng coin có thiết lập mạnh nhất ngay lúc này.</li>
       </ol>
     </div>
@@ -394,7 +389,7 @@ const INTERVAL_MS = {'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
 const $ = id => document.getElementById(id);
 const charts = {};
 let STATE = null;
-let autoTimer = null;
+let autoTimer = null, analyzing = false;
 
 /* ============================== FORMATTERS ============================== */
 function fmtP(p){
@@ -948,7 +943,7 @@ function genSignals(strategy,C,I,P){
 
 /* ============================== BACKTEST ============================== */
 // Initial stop for a long opened at `entry`. One helper so the backtest, the
-// trade plan and the per-signal forensics can never disagree. null = no stop.
+// trade plan and the per-signal replay can never disagree. null = no stop.
 // dir = +1 mua (cắt lỗ nằm DƯỚI giá vào), -1 bán khống (cắt lỗ nằm TRÊN).
 // Mức giá thấp nhất cho cắt lỗ LONG / mục tiêu SHORT: ATR quá lớn so với giá có thể đẩy chúng xuống dưới 0.
 const PX_FLOOR=0.05;
@@ -1227,7 +1222,7 @@ async function analyze(){
   const view=candleCount($('limit').value, interval);
   // Chỉ báo cần nến khởi động: với cửa sổ nhỏ, tải thêm rồi chỉ hiển thị/backtest phần cuối.
   const warm=view<200 ? Math.max(200, 4*P.slow) : 0, limit=view+warm;
-  $('runBtn').disabled=true; $('status').textContent=`Đang tải ${sym} ${interval}…`;
+  $('runBtn').disabled=true; analyzing=true; $('status').textContent=`Đang tải ${sym} ${interval}…`;
   try{
     const {candles:C, source, live}=await fetchCandles(sym, interval, limit,
       (got,want)=>{ if(want>1000) $('status').textContent=`Đang tải ${sym} ${interval}… ${got}/${want} nến`; });
@@ -1262,7 +1257,7 @@ async function analyze(){
     saveSettings();
   }catch(e){
     $('status').innerHTML=`<span class="text-rose-400">⚠️ ${e.message}</span>`;
-  }finally{ $('runBtn').disabled=false; }
+  }finally{ $('runBtn').disabled=false; analyzing=false; }
 }
 
 function render(){
@@ -1347,17 +1342,42 @@ function render(){
 
   renderBacktest(C, bt, labels, interval, P, I);
 
-  renderForensics(C,I,P,sig,interval);
-
   // Signal log
-  $('sigLog').innerHTML = sig.length ? sig.slice(-15).reverse().map(s=>{
-    const b=s.type==='buy', since=(b?1:-1)*(price/s.price-1);
-    return `<tr><td class="whitespace-nowrap">${fmtT(C[s.i].t,interval)}</td><td class="${b?'text-emerald-400':'text-rose-400'} font-semibold">${b?'▲ MUA':'▼ BÁN'}</td><td>${fmtP(s.price)}</td><td class="${pctCls(since)}">${fmtPct(since)}</td><td class="text-slate-300">${s.why}</td></tr>`;
-  }).join('') : `<tr><td colspan="5" class="text-slate-500 text-center py-4">Không sinh ra tín hiệu nào – hãy thử chiến lược khác, khung thời gian khác hoặc tăng số nến.</td></tr>`;
+  const ctx=sig.length?(()=>{ const sm=new Map(sig.map(s=>[s.i,s]));
+    return {isFlipSignal:(i,dir)=>{ const s=sm.get(i); return !!s && (dir>0 ? s.type==='sell' : s.type==='buy'); },
+      lev:Math.max(1,P.leverage||1), allowShort:P.side!=='long', lastC:C[C.length-1].c}; })():null;
+  const sl=$('sigLog'), sigBase=STATE.sym+'|'+interval;
+  if(sigBase!==sigOpenBase){ sigOpen.clear(); sigOpenBase=sigBase; }
+  if(!sl.dataset.bound){
+    sl.dataset.bound='1';
+    sl.addEventListener('click',e=>{
+      const tr=e.target.closest('tr[data-sig]'); if(!tr) return;
+      const d=tr.nextElementSibling, hid=d.classList.toggle('hidden');
+      tr.querySelector('.ind').textContent=hid?'▸':'▾';
+      hid ? sigOpen.delete(tr.dataset.t) : sigOpen.add(tr.dataset.t);
+    });
+  }
+  sl.innerHTML = sig.length ? sig.slice(-15).reverse().map(s=>{
+    const b=s.type==='buy', since=(b?1:-1)*(price/s.price-1), a=analyzeSignal(C,I,P,s,ctx);
+    const mut=x=>`<div class="text-xs text-slate-500">${x}</div>`;
+    let exit, pl;
+    if(a.kind==='position'){
+      const n=a.legs.length;
+      if(!n) exit='<span class="text-sky-400">đang mở</span>';
+      else if(n===1 && a.left===0) exit=fmtP(a.legs[0].px)+mut(`${a.legs[0].why} · ${fmtT(C[a.legs[0].idx].t,interval)}`);
+      else exit=a.legs.map(l=>'½ '+fmtP(l.px)).join(' → ')+(a.left>0?' <span class="text-sky-400">đang mở</span>':'')+mut(a.legs.map(l=>l.why).join(' · '));
+      pl=`<span class="${pctCls(a.pnl)}">${fmtPct(a.pnl)}</span>`+(a.rMul!=null?mut(`${a.rMul>=0?'+':''}${a.rMul.toFixed(2)}R`):'');
+    } else {
+      exit=a.kind==='pending'?'<span class="text-slate-500">chưa khớp</span>':'<span class="text-slate-500">— đóng lệnh</span>';
+      pl=`<span class="${pctCls(since)} opacity-60" title="so với giá hiện tại">${fmtPct(since)}</span>`;
+    }
+    const open=sigOpen.has(String(C[s.i].t));
+    return `<tr class="cursor-pointer" data-sig data-t="${C[s.i].t}"><td class="whitespace-nowrap"><span class="ind text-slate-500">${open?'▾':'▸'}</span> ${fmtT(C[s.i].t,interval)}</td><td class="whitespace-nowrap ${b?'text-emerald-400':'text-rose-400'} font-semibold">${b?'▲ MUA':'▼ BÁN'}</td><td>${fmtP(s.price)}</td><td>${exit}</td><td>${pl}</td><td class="text-slate-300">${s.why}</td></tr><tr class="${open?'':'hidden'}"><td colspan="6">${signalDetail(a,s,P,ctx)}</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="text-slate-500 text-center py-4">Không sinh ra tín hiệu nào – hãy thử chiến lược khác, khung thời gian khác hoặc tăng số nến.</td></tr>`;
 }
 
 /* ===================== VÙNG LỆNH & LONG/SHORT ===================== */
-let ofToken=0;
+let ofToken=0, sigOpen=new Set(), sigOpenBase='';
 function fmtUsd(v){ return v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':v.toFixed(0); }
 async function loadOrderFlow(sym, interval, P){
   const tok=++ofToken, pair=sym.endsWith('USDT')?sym:sym+'USDT';
@@ -1499,11 +1519,12 @@ function renderLongShort(ls, interval, notes, C){
 }
 
 /* ===================== THANH LÝ TRỰC TIẾP ===================== */
-let liqWs=null, liqPair=null, liqRows=[], liqTot={long:0, short:0}, liqSince=0;
+let liqWs=null, liqPair=null, liqRows=[], liqSince=0;
+const LIQ_LABEL={'15m':'15 phút','1h':'1 giờ','4h':'4 giờ','1d':'24 giờ'};
 function startLiqStream(pair){
-  if(liqPair===pair && liqWs && liqWs.readyState<=1) return;
+  if(liqPair===pair && liqWs && liqWs.readyState<=1){ renderLiq(); return; }
   if(liqWs){ liqWs.onclose=null; liqWs.close(); liqWs=null; }
-  if(liqPair!==pair){ liqPair=pair; liqRows=[]; liqTot={long:0, short:0}; liqSince=Date.now(); }
+  if(liqPair!==pair){ liqPair=pair; liqRows=[]; liqSince=Date.now(); }
   if(typeof WebSocket==='undefined') return;
   const ws=new WebSocket(`wss://fstream.binance.com/ws/${pair.toLowerCase()}@forceOrder`);
   liqWs=ws;
@@ -1514,8 +1535,9 @@ function startLiqStream(pair){
       const o=JSON.parse(e.data).o, px=+o.ap||+o.p, usd=px*(+o.z||+o.q);
       // Lệnh SELL cưỡng bức nghĩa là một vị thế Long bị thanh lý, và ngược lại.
       const side=o.S==='SELL'?'long':'short';
-      liqTot[side]+=usd; liqRows.unshift({t:+o.T, side, px, usd});
-      if(liqRows.length>50) liqRows.pop();
+      liqRows.unshift({t:+o.T, side, px, usd});
+      const cut=Date.now()-864e5;
+      while(liqRows.length>2000 || (liqRows.length && liqRows[liqRows.length-1].t<cut)) liqRows.pop();
       renderLiq();
     }catch(_){ /* bỏ qua gói tin lạ */ }
   };
@@ -1526,17 +1548,20 @@ function startLiqStream(pair){
   };
 }
 function renderLiq(){
-  const mins=Math.max(1, Math.round((Date.now()-liqSince)/60000)), L=liqTot.long, S=liqTot.short;
+  const iv=INTERVAL_MS[$('interval').value]?$('interval').value:'1h', win=INTERVAL_MS[iv], now=Date.now();
+  const rows=liqRows.filter(x=>x.t>=now-win);
+  let L=0, S=0; for(const x of rows) x.side==='long' ? L+=x.usd : S+=x.usd;
+  const span=now-liqSince>=win ? `Trong ${LIQ_LABEL[iv]} qua` : `Trong ${Math.max(1, Math.round((now-liqSince)/60000))} phút qua (khung ${LIQ_LABEL[iv]}, đang thu thập)`;
   let lead='';
   if(L+S>0){
     const r=L/(L+S);
     lead = r>=0.7 ? ' → chủ yếu Long bị quét (giá đang bị đạp xuống)' : r<=0.3 ? ' → chủ yếu Short bị quét (giá đang bị đẩy lên)' : ' → hai phía bị quét gần ngang nhau';
   }
-  $('liqSum').innerHTML=`Trong ${mins} phút qua: <span class="text-rose-400">Long bị thanh lý ${fmtUsd(L)}</span> · <span class="text-emerald-400">Short bị thanh lý ${fmtUsd(S)}</span> USDT<span class="text-slate-400">${lead}</span>`;
-  $('liqBody').innerHTML = liqRows.length ? liqRows.map(x=>`<tr><td class="text-slate-400 whitespace-nowrap">${new Date(x.t).toLocaleTimeString('vi-VN')}</td>
+  $('liqSum').innerHTML=`${span}: <span class="text-rose-400">Long bị thanh lý ${fmtUsd(L)}</span> · <span class="text-emerald-400">Short bị thanh lý ${fmtUsd(S)}</span> USDT<span class="text-slate-400">${lead}</span>`;
+  $('liqBody').innerHTML = rows.length ? rows.slice(0,50).map(x=>`<tr><td class="text-slate-400 whitespace-nowrap">${new Date(x.t).toLocaleTimeString('vi-VN')}</td>
       <td class="${x.side==='long'?'text-rose-400':'text-emerald-400'}">${x.side==='long'?'Long bị thanh lý':'Short bị thanh lý'}</td>
       <td>${fmtP(x.px)}</td><td class="text-right font-semibold">${fmtUsd(x.usd)} USDT</td></tr>`).join('')
-    : '<tr><td class="text-slate-500 py-2">Chưa có lệnh thanh lý nào kể từ lúc mở. Binance chỉ đẩy lệnh lớn nhất trong mỗi giây, nên đây là các lệnh tiêu biểu chứ không phải toàn bộ.</td></tr>';
+    : '<tr><td class="text-slate-500 py-2">Chưa có lệnh thanh lý nào trong khung này. Binance chỉ đẩy lệnh lớn nhất trong mỗi giây, nên đây là các lệnh tiêu biểu chứ không phải toàn bộ.</td></tr>';
 }
 
 /* ===================== NHẬT KÝ VÙNG LỆNH & L/S ===================== */
@@ -1606,80 +1631,65 @@ function ofHistExport(){
 }
 
 
-/* ===================== PER-SIGNAL FORENSICS ===================== */
-// Replays each of the last 5 signals forward on its own. A buy is scored on what
-// the position actually did; a sell is scored on what price did after you left,
-// which is the only honest test of exit logic.
-function renderForensics(C,I,P,sig,interval){
-  const el=$('forensics');
-  if(!sig.length){ el.innerHTML='<div class="text-sm text-slate-500">Không có tín hiệu nào trong khoảng này.</div>'; return; }
-  const sm=new Map(sig.map(s=>[s.i,s])), lastC=C[C.length-1].c;
-  const isFlipSignal=(i,dir)=>{ const s=sm.get(i); return !!s && (dir>0 ? s.type==='sell' : s.type==='buy'); };
-  const lev=Math.max(1,P.leverage||1), allowShort=P.side!=='long';
+/* ===================== PER-SIGNAL REPLAY ===================== */
+// Replays one signal forward on its own. A buy is scored on what the position
+// actually did; a sell is scored on what price did after you left, which is the
+// only honest test of exit logic.
+function analyzeSignal(C,I,P,s,ctx){
+  const {isFlipSignal,lev,allowShort,lastC}=ctx, fill=s.i+1;
+  if(fill>=C.length) return {kind:'pending'};
+  const dir = s.type==='buy' ? 1 : -1;
+  if(dir>0 || allowShort){
+    const pos=runPosition(C,I,P,fill,dir,isFlipSignal);
+    const blendPx=pos.legs.reduce((a,L)=>a+L.frac*L.px,0)+pos.left*lastC;
+    const lastIdx=pos.legs.length?pos.legs[pos.legs.length-1].idx:C.length-1;
+    const pnl=posPnl(pos.entry, blendPx, dir, fundCost(I,P,fill,lastIdx,dir), P)*lev;
+    const rMul=pos.risk>0 ? dir*(blendPx-pos.entry)/pos.risk : null;
+    const outcome=pos.legs.length===0 ? 'Vẫn đang mở'
+      : (pos.left>0 ? pos.legs.map(l=>l.why).join(' + ')+' · phần còn lại đang mở'
+                    : pos.legs.map(l=>l.why).join(' → '));
+    // MFE cao hơn hẳn kết quả thực tế nghĩa là lỗi ở điểm thoát, không phải điểm vào.
+    let note='';
+    if(pos.mfe>0.02 && pnl<pos.mfe*0.4) note=`Đã chạy tới ${fmtPct(pos.mfe)} nhưng chỉ giữ được ${fmtPct(pnl)} — vấn đề nằm ở điểm thoát quá chậm, không phải điểm vào.`;
+    else if(pos.risk>0 && pos.mae<-0.8*(pos.risk/pos.entry) && pnl>0) note='Suýt bị quét cắt lỗ trước khi có lãi — mức cắt lỗ gần như đã chặt hết mức có thể.';
+    else if(pnl<=0 && pos.mfe<0.005) note='Chưa bao giờ có lãi. Điểm vào sai, không phải điểm thoát.';
+    else note=pnl>0?'Lệnh sạch.':'Lỗ đúng bằng mức đã định trước.';
+    return {kind:'position',dir,entry:pos.entry,legs:pos.legs,left:pos.left,pnl,rMul,mfe:pos.mfe,mae:pos.mae,
+      stop:pos.stop,target:pos.target,risk:pos.risk,held:lastIdx-fill,outcome,note,good:pnl>0};
+  }
+  const px=C[fill].o;
+  const fwd=n=>C[Math.min(fill+n,C.length-1)].c/px-1;
+  const h=[1,5,10,20].filter(n=>fill+n<=C.length-1);
+  const horizon=h.length?h[h.length-1]:0, after=horizon?fwd(horizon):0;
+  const dodged=after<0, mag=(Math.abs(after)*100).toFixed(2)+'%';
+  const note=!horizon?'Chưa đủ số nến sau tín hiệu này để đánh giá.'
+    :dodged?`Giá giảm ${mag} trong ${horizon} nến tiếp theo — thoát ở đây đã tránh được mức giảm đó.`
+           :`Giá tăng ${mag} trong ${horizon} nến tiếp theo — thoát lệnh ở đây là quá sớm.`;
+  return {kind:'exitOnly',dir,px,fwds:h.map(n=>({n,v:fwd(n)})),passed:C.length-1-fill,horizon,dodged,
+    verdict:horizon?(dodged?'Thoát tốt':'Thoát sớm, mất lợi nhuận'):'Quá mới để đánh giá',note};
+}
+
+function signalDetail(a,s,P,ctx){
   const row=(k,v,cls='')=>`<div class="flex justify-between gap-2 py-1 border-b border-slate-800/50"><span class="text-slate-400">${k}</span><span class="font-semibold ${cls} text-right">${v}</span></div>`;
-  const shell=(s,badge,body,note)=>`
-    <div class="bg-slate-800/40 rounded-xl p-3 text-xs">
-      <div class="flex items-center justify-between mb-2">
-        <span class="${s.type==='buy'?'text-emerald-400':'text-rose-400'} font-bold">${s.type==='buy'?'▲ LONG':'▼ SHORT'}</span>
-        <span class="text-slate-500">${fmtT(C[s.i].t,interval)}</span>
-      </div>
-      <div class="mb-2">${badge}</div>
-      ${body}
-      <p class="text-slate-400 mt-2 leading-snug">${note}</p>
-    </div>`;
-
-  el.innerHTML=sig.slice(-5).reverse().map(s=>{
-    const fill=s.i+1;
-    if(fill>=C.length){
-      return shell(s,`<span class="px-2 py-0.5 rounded bg-sky-900/50 text-sky-300">Quá mới</span>`,
-        row('Giá tín hiệu',fmtP(s.price)),
-        'Xuất hiện ở cây nến mới nhất nên chưa có giá mở cửa kế tiếp để khớp lệnh.');
-    }
-
-    const dir = s.type==='buy' ? 1 : -1;
-    if(dir>0 || allowShort){
-      const pos=runPosition(C,I,P,fill,dir,isFlipSignal);
-      const blendPx=pos.legs.reduce((a,L)=>a+L.frac*L.px,0)+pos.left*lastC;
-      const lastIdx=pos.legs.length?pos.legs[pos.legs.length-1].idx:C.length-1;
-      const pnl=posPnl(pos.entry, blendPx, dir, fundCost(I,P,fill,lastIdx,dir), P)*lev;
-      const rMul=pos.risk>0 ? dir*(blendPx-pos.entry)/pos.risk : null;
-      const outcome=pos.legs.length===0 ? 'Vẫn đang mở'
-        : (pos.left>0 ? pos.legs.map(l=>l.why).join(' + ')+' · phần còn lại đang mở'
-                      : pos.legs.map(l=>l.why).join(' → '));
-      const good=pnl>0;
-      const badge=`<span class="px-2 py-0.5 rounded ${good?'bg-emerald-900/50 text-emerald-300':'bg-rose-900/50 text-rose-300'}">${outcome}</span>`;
-      const body=
-        row('Giá vào (mở cửa nến sau)',`${fmtP(pos.entry)}${lev>1?` · ${lev}x`:''}`)+
-        row('Cắt lỗ',pos.stop!=null?`${fmtP(pos.stop)} (${fmtPct(dir*(pos.stop/pos.entry-1))})`:'không có','text-rose-400')+
-        row('Mục tiêu',pos.target!=null?`${fmtP(pos.target)} (${P.scaleR}R)`:'không có','text-emerald-400')+
-        row('Kết quả',`${fmtPct(pnl)}${rMul!=null?` · ${rMul>=0?'+':''}${rMul.toFixed(2)}R`:''}`,pctCls(pnl))+
-        row('Tốt nhất / tệ nhất',`<span class="text-emerald-400">${fmtPct(pos.mfe)}</span> / <span class="text-rose-400">${fmtPct(pos.mae)}</span>`)+
-        row('Số nến nắm giữ',String(lastIdx-fill));
-      // MFE cao hơn hẳn kết quả thực tế nghĩa là lỗi ở điểm thoát, không phải điểm vào.
-      let note='';
-      if(pos.mfe>0.02 && pnl<pos.mfe*0.4) note=`Đã chạy tới ${fmtPct(pos.mfe)} nhưng chỉ giữ được ${fmtPct(pnl)} — vấn đề nằm ở điểm thoát quá chậm, không phải điểm vào.`;
-      else if(pos.risk>0 && pos.mae<-0.8*(pos.risk/pos.entry) && pnl>0) note='Suýt bị quét cắt lỗ trước khi có lãi — mức cắt lỗ gần như đã chặt hết mức có thể.';
-      else if(pnl<=0 && pos.mfe<0.005) note='Chưa bao giờ có lãi. Điểm vào sai, không phải điểm thoát.';
-      else note=good?'Lệnh sạch.':'Lỗ đúng bằng mức đã định trước.';
-      return shell(s,badge,body,note);
-    }
-
-    // Sell: grade the exit by what price did afterwards.
-    const px=C[fill].o;
-    const fwd=n=>C[Math.min(fill+n,C.length-1)].c/px-1;
-    const h=[1,5,10,20].filter(n=>fill+n<=C.length-1);
-    const horizon=h.length?h[h.length-1]:0, after=horizon?fwd(horizon):0;
-    const dodged=after<0;
-    const badge=`<span class="px-2 py-0.5 rounded ${dodged?'bg-emerald-900/50 text-emerald-300':'bg-amber-900/50 text-amber-300'}">${horizon?(dodged?'Thoát tốt':'Thoát sớm, mất lợi nhuận'):'Quá mới để đánh giá'}</span>`;
-    const body=row('Giá thoát (mở cửa nến sau)',fmtP(px))+
-      (h.length?h.map(n=>row(`Sau ${n} nến`,fmtPct(fwd(n)),pctCls(-fwd(n)))).join('')
-               :row('Số nến đã qua',String(C.length-1-fill)));
-    const mag=(Math.abs(after)*100).toFixed(2)+'%';
-    const note=!horizon?'Chưa đủ số nến sau tín hiệu này để đánh giá.'
-      :dodged?`Giá giảm ${mag} trong ${horizon} nến tiếp theo — thoát ở đây đã tránh được mức giảm đó.`
-             :`Giá tăng ${mag} trong ${horizon} nến tiếp theo — thoát lệnh ở đây là quá sớm.`;
-    return shell(s,badge,body,note);
-  }).join('');
+  const shell=(badge,body,note)=>`<div class="bg-slate-800/40 rounded-xl p-3 text-xs sticky left-0 max-w-[min(28rem,calc(100vw-5.5rem))]"><div class="mb-2">${badge}</div>${body}<p class="text-slate-400 mt-2 leading-snug">${note}</p></div>`;
+  if(a.kind==='pending') return shell(`<span class="px-2 py-0.5 rounded bg-sky-900/50 text-sky-300">Quá mới</span>`,
+    row('Giá tín hiệu',fmtP(s.price)),'Xuất hiện ở cây nến mới nhất nên chưa có giá mở cửa kế tiếp để khớp lệnh.');
+  if(a.kind==='position'){
+    const {dir,entry,pnl,rMul}=a, lev=ctx.lev;
+    const badge=`<span class="px-2 py-0.5 rounded ${a.good?'bg-emerald-900/50 text-emerald-300':'bg-rose-900/50 text-rose-300'}">${a.outcome}</span>`;
+    const body=
+      row('Giá vào (mở cửa nến sau)',`${fmtP(entry)}${lev>1?` · ${lev}x`:''}`)+
+      row('Cắt lỗ',a.stop!=null?`${fmtP(a.stop)} (${fmtPct(dir*(a.stop/entry-1))})`:'không có','text-rose-400')+
+      row('Mục tiêu',a.target!=null?`${fmtP(a.target)} (${P.scaleR}R)`:'không có','text-emerald-400')+
+      row('Kết quả',`${fmtPct(pnl)}${rMul!=null?` · ${rMul>=0?'+':''}${rMul.toFixed(2)}R`:''}`,pctCls(pnl))+
+      row('Tốt nhất / tệ nhất',`<span class="text-emerald-400">${fmtPct(a.mfe)}</span> / <span class="text-rose-400">${fmtPct(a.mae)}</span>`)+
+      row('Số nến nắm giữ',String(a.held));
+    return shell(badge,body,a.note);
+  }
+  const badge=`<span class="px-2 py-0.5 rounded ${a.horizon?(a.dodged?'bg-emerald-900/50 text-emerald-300':'bg-amber-900/50 text-amber-300'):'bg-amber-900/50 text-amber-300'}">${a.verdict}</span>`;
+  const body=row('Giá thoát (mở cửa nến sau)',fmtP(a.px))+
+    (a.fwds.length?a.fwds.map(x=>row(`Sau ${x.n} nến`,fmtPct(x.v),pctCls(-x.v))).join(''):row('Số nến đã qua',String(a.passed)));
+  return shell(badge,body,a.note);
 }
 
 function renderPlan(sc, price, a, lv, P){
@@ -1965,11 +1975,12 @@ $('resetSettings').addEventListener('click', ()=>{
 $('dataExport').addEventListener('click', exportData);
 $('dataImport').addEventListener('click', ()=>$('dataFile').click());
 $('dataFile').addEventListener('change', e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importData(f); });
-$('auto').addEventListener('change', e=>{
+function setAuto(){
   clearInterval(autoTimer);
-  if(e.target.checked) autoTimer=setInterval(analyze, 60000);
-});
-restoreSettings(); updateStar(); updateScanInfo(); updateDataStatus();
+  if($('auto').checked) autoTimer=setInterval(()=>{ if(!analyzing) analyze(); }, 20000);
+}
+$('auto').addEventListener('change', setAuto);
+restoreSettings(); setAuto(); updateStar(); updateScanInfo(); updateDataStatus();
 (async()=>{ try{
   if(navigator.storage?.persist){
     PERSIST=await navigator.storage.persisted();
